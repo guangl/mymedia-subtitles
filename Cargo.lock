@@ -237,7 +237,7 @@ dependencies = [
 
 [[package]]
 name = "mymedia-subtitles"
-version = "1.0.0-rc.30"
+version = "1.0.0"
 dependencies = [
  "axum",
  "serde",
@@ -382,7 +382,7 @@ dependencies = [
 
 [[package]]
 name = "subtitle-core"
-version = "1.0.0-rc.30"
+version = "1.0.0"
 
 [[package]]
 name = "syn"

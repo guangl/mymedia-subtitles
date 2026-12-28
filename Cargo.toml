@@ -3,7 +3,7 @@ members = ["core"]
 resolver = "3"
 
 [workspace.package]
-version = "1.0.0-rc.30"
+version = "1.0.0"
 edition = "2024"
 license = "Apache-2.0"
 
@@ -15,6 +15,10 @@ name = "mymedia-subtitles"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "校验 UTF-8 SRT 字幕，按毫秒平移时间轴，或用一段 PCM 音频估算固定延迟。"
+repository = "https://github.com/guangl/mymedia-subtitles"
+readme = "README.md"
+publish = false
 
 [dependencies]
 subtitle-core = { path = "core" }

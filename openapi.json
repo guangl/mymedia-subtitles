@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "mymedia-subtitles",
-    "version": "1.0.0-rc.30"
+    "version": "1.0.0"
   },
   "servers": [
     {
