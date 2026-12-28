@@ -234,3 +234,70 @@ impl Claim {
         }
     }
 }
+
+pub const REVIEW_VERSION: i32 = 2;
+pub const REVIEWED: &[&str] = &["done", "failed"];
+pub const RESTRICTED: &[&str] = &["av"];
+pub fn private<T: Flag>(library: T, item: T) -> T {
+    library | item
+}
+pub fn review_again<T: Flag>(review: T, finished: T, outdated: T, same: T) -> T {
+    review & finished & outdated & same
+}
+pub fn backfill<T: Flag>(absent: T, again: T, private: T, chinese: T) -> T {
+    (absent | again) & !private & chinese
+}
+pub fn caption_state<T: Flag>(
+    local: T,
+    sidecar: T,
+    embedded: T,
+    hard: T,
+    missing: T,
+    no_sidecar: T,
+) -> [(T, &'static str); 4] {
+    [
+        (local, ""),
+        (sidecar | embedded, "track"),
+        (hard, "hard"),
+        (missing & no_sidecar, "missing"),
+    ]
+}
+pub const NO_CAPTIONS: &[&str] = &["music", "novel", "comic"];
+pub const HARD: &[&str] = &["hard", "autoHard"];
+pub const UNKNOWN: &str = "unknown";
+
+pub fn manual_review(action: &str) -> &'static str {
+    match action {
+        "captionHard" => "hard",
+        "captionMissing" => "missing",
+        "captionReset" => "reset",
+        _ => "",
+    }
+}
+pub fn editable<T: Flag>(local: T, reset: T, embedded: T, sidecar: T, missing: T, absent: T) -> T {
+    !local & (reset | (!embedded & !sidecar & (!missing | absent)))
+}
+pub const AVAILABLE: &[&str] = &["hard", "track"];
+pub const MISSING: &str = "missing";
+
+pub const COVERED: &str = "已有目标字幕";
+pub const RECHECK: &str = "字幕或媒体库语言已变化，等待重新核对";
+pub const VERIFY: &str = "核对版本";
+pub const PUBLISH: &str = "写入独立外挂";
+pub const BUSY: &str = "翻译服务暂不可用，等待自动重试";
+pub const STAGE_DETAILS: &[(&str, &str)] = &[
+    ("queued", "媒体库或任务已变化，等待重新核对"),
+    ("done", COVERED),
+    ("paused", "自动字幕设置或媒体库权限已变化，请检查后继续"),
+    ("failed", "影片、目标语言或外挂已变化，不会覆盖已有文件"),
+];
+pub const CANCEL_DETAIL: &str = "影片或字幕状态已变化，取消字幕任务";
+pub fn retry_fill<T: Flag>(automatic: T, review: T) -> T {
+    automatic & !review
+}
+pub fn busy_retry<T: Flag>(unconfigured: T, remaining: T, fill: T) -> T {
+    unconfigured & remaining & fill
+}
+pub fn controllable<T: Flag>(running: T, publishing: T) -> T {
+    !(running & publishing)
+}

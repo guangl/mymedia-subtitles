@@ -609,3 +609,13 @@ fn exact_language_outranks_script_aliases_and_excludes_partial_or_generated_trac
     assert_eq!(result.iter().map(|r| r.id).collect::<Vec<_>>(), [2, 1, 6]);
     assert!(result.iter().all(|r| r.matched));
 }
+
+#[test]
+fn bitmap_script_and_private_failure_notice_follow_intake_rules() {
+    assert!(crate::intake::bitmap_matches("zh-tw.sup", "zh-Hant"));
+    assert!(!crate::intake::bitmap_matches("zh-tw.sup", "zh-Hans"));
+    let (_, body) =
+        crate::intake::failure_notice("failed", "av", "/secret.mkv", "转写", "secret").unwrap();
+    assert!(!body.contains("secret"));
+    assert!(crate::intake::failure_notice("done", "av", "/secret.mkv", "转写", "secret").is_none());
+}

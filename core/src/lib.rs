@@ -8,6 +8,8 @@ pub mod captions;
 pub mod discovery;
 pub mod eligibility;
 #[cfg(feature = "sources")]
+pub mod intake;
+#[cfg(feature = "sources")]
 pub mod language;
 #[cfg(feature = "sources")]
 pub mod opensubtitles;
@@ -22,6 +24,7 @@ pub mod subtitle_text;
 #[cfg(feature = "sources")]
 pub mod subtitlecat;
 pub mod timing;
+pub mod transcription;
 
 pub type Work<T> = Result<T, &'static str>;
 #[derive(Clone)]

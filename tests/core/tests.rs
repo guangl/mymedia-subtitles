@@ -256,3 +256,20 @@ fn only_uses_chinese_probe_summary_when_tracks_are_unavailable() {
     assert!(!super::captions::legacy_embedded("en-US", true, false));
     assert!(!super::captions::legacy_embedded("zh-CN", true, true));
 }
+
+#[test]
+fn publication_is_atomic_and_busy_retry_is_limited_to_automatic_fills() {
+    assert!(!crate::eligibility::controllable(true, true));
+    assert!(crate::eligibility::controllable(false, true));
+    assert!(crate::eligibility::controllable(true, false));
+    for (auto, review, expected) in [
+        (true, false, true),
+        (true, true, false),
+        (false, false, false),
+    ] {
+        let fill = crate::eligibility::retry_fill(auto, review);
+        assert_eq!(crate::eligibility::busy_retry(true, true, fill), expected);
+        assert!(!crate::eligibility::busy_retry(false, true, fill));
+        assert!(!crate::eligibility::busy_retry(true, false, fill));
+    }
+}
