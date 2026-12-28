@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="校验 UTF-8 SRT 字幕，按毫秒平移时间轴，或用一段 PCM 音频估算固定延迟。">
+  <title>字幕校时使用手册 · MyMedia</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<header><div class="rail">
+  <a class="brand" href="#start"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="currentColor"/><path d="M6 9h22v16H6zM10 17h4M17 17h7M10 21h8M21 21h3" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>MyMedia <span>字幕校时</span></a>
+  <div class="links"><a href="openapi.json" download>OpenAPI ↓</a><a href="https://github.com/guangl/mymedia-subtitles">GitHub ↗</a></div>
+</div></header>
+<div class="rail layout">
+<nav aria-label="文档目录">
+  <strong>使用指南</strong>
+  <a href="#start">概览</a>
+  <a href="#install">启动容器</a>
+  <a href="#local">命令行用法</a>
+  <strong>接口与示例</strong>
+  <a href="#api"><span class="verb post">POST</span> /v1/subtitles</a>
+  <a href="#align">估算固定延迟</a>
+  <strong>维护</strong>
+  <a href="#errors">常见问题</a>
+  <a href="#release">发布与回退</a>
+  <a href="#source">开发与验证</a>
+</nav>
+<main>
+<section id="start">
+  <div class="eyebrow">命令行与 HTTP <span>/</span> v1.0.0</div>
+  <h1>字幕校时</h1>
+  <p class="lead">校验 UTF-8 SRT 字幕，按毫秒平移时间轴，或用一段 PCM 音频估算固定延迟。</p>
+  <div class="actions"><a class="primary" href="#install">快速开始 <span>↓</span></a><a href="#api">查看请求示例 →</a></div>
+</section>
+<section id="install">
+  <h2>启动容器</h2>
+  <p>以下命令只将服务端口映射到本机。HTTP 接口没有内置鉴权，请勿直接对公网开放。只需处理本地文件时，可以跳到<a href="#local">命令行用法</a>。</p>
+  <div class="snippet"><div class="bar">Shell<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>docker run --rm -d --name mymedia-subtitles --cap-drop ALL \
+  -p 127.0.0.1:8791:8791 --read-only \
+  ghcr.io/guangl/mymedia-subtitles:v1.0.0</code></pre></div>
+  <p>支持 Linux AMD64 和 ARM64。请在同一终端尝试下方请求。试用结束后运行 <code>docker stop mymedia-subtitles</code>。</p>
+</section>
+<section id="local">
+  <h2>命令行用法</h2>
+  <p>安装稳定版 Rust，在源码仓库根目录执行安装命令。</p>
+  <div class="snippet"><div class="bar">Shell<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>cargo install --locked --path .</code></pre></div>
+  <p>第一个参数是 UTF-8 字幕文件，第二个是视频总时长（秒），第三个是偏移（毫秒）。此例将两小时影片的字幕提前半秒，结果以 JSON 输出，原件保持不变。</p>
+  <div class="snippet"><div class="bar">Shell<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>mymedia-subtitles film.srt 7200 -500</code></pre></div>
+  <p>SRT 段落间留空行，时间行前写序号。每条结束时刻须晚于开始时刻，起始时刻按升序排列。多行对白合并为一行，最多 10,000 条，每条正文最多 4,000 字节。</p>
+</section>
+<section id="api">
+  <h2><span class="verb post">POST</span> /v1/subtitles</h2>
+  <p>将 JSON 发送到本机端口 8791。也可以无参数运行 <code>mymedia-subtitles</code>，从标准输入读取相同的 JSON 对象。</p>
+  <dl>
+  <div><dt><code>srt</code></dt><dd>必填。完整的 UTF-8 SRT 文本，JSON 中用 \n 表示换行。</dd></div>
+  <div><dt><code>duration</code></dt><dd>必填。视频长度，单位为秒，必须为正数。</dd></div>
+  <div><dt><code>offset_ms</code></dt><dd>可选整数，默认 0。正数推迟字幕，负数提前。</dd></div>
+</dl>
+  <div class="snippet"><div class="bar">cURL<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>curl --fail-with-body -sS http://127.0.0.1:8791/v1/subtitles \
+  -H 'Content-Type: application/json' \
+  --data '{"srt": "1\n00:00:01,000 --&gt; 00:00:02,000\n你好", "duration": 5, "offset_ms": 500}'</code></pre></div>
+  <h3>成功响应</h3>
+  <div class="snippet"><div class="bar">JSON<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>{
+  "count": 1,
+  "srt": "1\n00:00:01,500 --&gt; 00:00:02,500\n你好\n\n"
+}</code></pre></div>
+  <p>原来在第 1 秒出现的对白改在第 1.5 秒出现。count 是字幕条数，srt 是重新编号后的文本。</p>
+</section>
+<section id="align">
+  <h2>估算固定延迟</h2>
+  <p>选择一段从零开始、带对白的短样本。字幕时间轴与音频须使用相同起点和时长。以下示例把样本音轨转换为 8 kHz 单声道、16 位有符号小端 PCM。</p>
+  <div class="snippet"><div class="bar">Shell<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>ffmpeg -i sample.mkv -map 0:a:0 -ac 1 -ar 8000 -f s16le sample.pcm
+mymedia-subtitles align sample.srt sample.pcm</code></pre></div>
+  <p>检查结果中的 <code>offset_ms</code> 并试听片头、片中和片尾。证据不足时也会返回零。如果偏差随时间增加，请分段复核版本和帧率。此操作仅供本地命令使用。</p>
+</section>
+<section id="errors">
+  <h2>常见问题</h2>
+  <dl>
+  <div><dt><code>400</code></dt><dd>检查 JSON 语法，尤其是字符串内的引号和换行。</dd></div>
+  <div><dt><code>413</code></dt><dd>请求体过大。只提交接口要求的文本或探测记录。</dd></div>
+  <div><dt><code>415</code></dt><dd>设置 Content-Type 为 application/json。</dd></div>
+  <div><dt><code>422</code></dt><dd>检查 UTF-8、起止顺序、偏移量和视频总时长。</dd></div>
+</dl>
+  <p>更多排查步骤见<a href="https://github.com/guangl/mymedia-subtitles/blob/main/SUPPORT.md">使用帮助</a>。请移除凭据、个人路径和私有内容。安全问题请通过<a href="https://github.com/guangl/mymedia-subtitles/security/advisories/new">私密渠道报告</a>。</p>
+</section>
+<section id="release">
+  <h2>发布与回退</h2>
+  <p>正式版为 <a href="https://github.com/guangl/mymedia-subtitles/releases/tag/v1.0.0">v1.0.0</a>。<a href="https://github.com/guangl/mymedia-subtitles/pkgs/container/mymedia-subtitles">GitHub Packages</a> 的 <code>latest</code> 标签跟随最新正式版。固定部署请使用版本标签，回退时改用先前已验证的版本。</p>
+  <div class="snippet"><div class="bar">Shell<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>docker pull ghcr.io/guangl/mymedia-subtitles:latest</code></pre></div>
+  <h3>离线安装</h3>
+  <p>在 Release 中下载对应架构的压缩包，先核对 SHA-256 摘要。以下示例适用于 Linux AMD64，ARM64 用户请将文件名中的 amd64 换成 arm64。</p>
+  <div class="snippet"><div class="bar">Shell<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>sha256sum mymedia-subtitles-1.0.0-linux-amd64.tar.gz
+docker load -i mymedia-subtitles-1.0.0-linux-amd64.tar.gz</code></pre></div>
+  <p>将<a href="#install">启动命令</a>中的完整镜像地址替换为 <code>mymedia-subtitles:v1.0.0</code>，保留所需的环境变量和端口映射。</p>
+</section>
+<section id="source">
+  <h2>开发与验证</h2>
+  <p>使用稳定版 Rust，从<a href="https://github.com/guangl/mymedia-subtitles">源码仓库</a>根目录运行。在 <a href="https://github.com/guangl/mymedia-subtitles/blob/main/CONTRIBUTING.md">贡献指南</a>中查看完整测试条件和覆盖率要求。</p>
+  <div class="snippet"><div class="bar">Shell<button class="copy" type="button">复制</button></div><pre tabindex="0"><code>cargo test --locked --workspace
+python3 tests/check_site.py
+node --check docs/site.js</code></pre></div>
+  <p>版本标签须与 Cargo.toml 一致。<a href="https://github.com/guangl/mymedia-subtitles/actions/workflows/ci.yml">发布流程</a>验证代码、容器入口和两种架构的镜像，再上传离线包和多架构清单。正式版同步更新 Git 的 latest 分支。</p>
+</section>
+<footer><a href="https://github.com/guangl/mymedia-subtitles/blob/main/LICENSE">Apache 2.0</a><a href="https://github.com/guangl/mymedia-subtitles/blob/main/NOTICE">署名声明</a><a href="https://github.com/guangl/mymedia-subtitles/blob/main/THIRD_PARTY.md">第三方依赖</a><a href="#start">回到顶部 ↑</a></footer>
+</main>
+</div>
+</body>
+</html>

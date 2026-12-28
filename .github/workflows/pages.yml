@@ -1,0 +1,47 @@
+name: Pages
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - 'docs/**'
+      - 'tests/check_site.py'
+      - '.github/workflows/pages.yml'
+      - 'Cargo.toml'
+      - 'openapi.json'
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          node --check docs/site.js
+          python3 tests/check_site.py
+          mkdir site
+          cp docs/{index.html,style.css,site.js} site/
+          if test -f openapi.json; then cp openapi.json site/; fi
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: site
+  deploy:
+    needs: site
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    concurrency: github-pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
