@@ -6,6 +6,7 @@ pub mod archive;
 pub mod captions;
 #[cfg(feature = "sources")]
 pub mod discovery;
+pub mod eligibility;
 #[cfg(feature = "sources")]
 pub mod language;
 #[cfg(feature = "sources")]

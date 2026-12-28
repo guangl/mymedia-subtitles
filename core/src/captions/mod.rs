@@ -237,3 +237,7 @@ pub fn managed_tag(name: &str) -> Option<&str> {
 #[cfg(test)]
 #[path = "../../../tests/core/captions/tests.rs"]
 mod tests;
+
+pub fn legacy_embedded(locale: &str, chinese_track: bool, has_tracks: bool) -> bool {
+    !has_tracks && chinese_track && crate::language::chinese(locale)
+}

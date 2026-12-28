@@ -93,3 +93,16 @@ pub fn client() -> Work<Client> {
         .build()
         .or(Err("无法初始化服务连接"))
 }
+
+pub fn recovery(automatic: bool, review: bool, error: &str) -> Option<(bool, String)> {
+    if !automatic || review {
+        return None;
+    }
+    match error {
+        BUSY => Some((true, "翻译服务暂不可用，稍后自动重试".to_owned())),
+        UNAVAILABLE | REJECTED | TRANSCRIPTION_FAILED => {
+            Some((false, format!("{error}，稍后自动查找其他字幕")))
+        }
+        _ => None,
+    }
+}

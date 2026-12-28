@@ -193,3 +193,25 @@ pub fn chinese_label(value: &str) -> bool {
     }
     false
 }
+
+#[cfg(feature = "sources")]
+pub fn readiness(v: &mut serde_json::Value) {
+    let target = v["subtitle_target"] == v["language"]
+        || (chinese(v["language"].as_str().unwrap_or_default())
+            && (matches!(v["caption_review"].as_str(), Some("hard" | "autoHard"))
+                || (v["subtitle_target"].is_null()
+                    && (v["chinese"] == "yes" || v["sidecar"] == "yes"))));
+    v["target"] = target.into();
+    if v["subtitles"] == "queued"
+        && v["auto_fill"] == true
+        && v["review"] == false
+        && v["waiting"] == true
+    {
+        v["subtitles"] = "retrying".into();
+    }
+    let stage = v["stage"].as_str().unwrap_or_default();
+    v["translating"] = (stage.contains("翻译")
+        || stage.contains("校对")
+        || v["detail"].as_str().unwrap_or_default().contains("翻译"))
+    .into();
+}

@@ -1,6 +1,6 @@
 //! Evidence, sampling and acceptance policy shared by local subtitle jobs.
 use super::{Alignment, Sample, compare, confirms_zero, speech::Clip, within};
-use crate::{Cue, Work, discovery::Job, language, providers, search};
+use crate::{Cue, Work, discovery::Job, language, providers, search, subtitle_text};
 pub use chinese::Chinese;
 use std::collections::HashSet;
 pub use whisper::Mode;
@@ -342,5 +342,93 @@ impl Translation {
         } else {
             providers::UNAVAILABLE
         })
+    }
+}
+
+pub struct Track {
+    pub cues: Vec<Cue>,
+    pub check: Check,
+    pub matched: bool,
+}
+pub trait Sources {
+    fn local(
+        &mut self,
+        policy: &mut Translation,
+    ) -> impl Future<Output = Work<Option<Track>>> + Send;
+    fn discover(
+        &mut self,
+        local: Option<Track>,
+        policy: &mut Translation,
+    ) -> impl Future<Output = Work<Option<(Track, String)>>> + Send;
+    fn transcribe(&mut self) -> impl Future<Output = Work<Vec<Cue>>> + Send;
+    fn inspector(&self) -> &Inspector;
+}
+
+pub struct Resolution<'a> {
+    pub arrival: bool,
+    pub automatic: bool,
+    pub model: bool,
+    pub duration: f64,
+    pub language: &'a str,
+    pub stale: &'static str,
+}
+impl Resolution<'_> {
+    pub async fn resolve(
+        &self,
+        sources: &mut impl Sources,
+        mut policy: Translation,
+    ) -> Work<(Track, String)> {
+        // A rejected arrival cannot be counted again as independent local evidence.
+        let local = if self.arrival {
+            None
+        } else {
+            match sources.local(&mut policy).await? {
+                Some(track) if track.matched => return Ok((track, "匹配本地字幕".into())),
+                other => other,
+            }
+        };
+        if let Some(result) = sources.discover(local, &mut policy).await? {
+            return Ok(result);
+        }
+        policy.transcription(self.model, sources.inspector().rejected())?;
+        let cues = match sources.transcribe().await {
+            Err(reason) if self.automatic && reason != self.stale => {
+                return Err(sources.inspector().transcription_failure());
+            }
+            result => result?,
+        };
+        let check = native(&cues, self.duration).ok_or(if self.automatic {
+            providers::REJECTED
+        } else {
+            "转写字幕时间超出视频范围"
+        })?;
+        let matched = subtitle_text::dialogue(&cues, self.language, false);
+        Ok((
+            Track {
+                cues,
+                check,
+                matched,
+            },
+            if matched {
+                "本地转写"
+            } else {
+                "转写翻译"
+            }
+            .into(),
+        ))
+    }
+}
+impl Track {
+    pub fn needs_translation(&self, private: bool, allowed: impl FnOnce() -> bool) -> Work<bool> {
+        if !self.matched && private && !allowed() {
+            return Err("私密库未启用台词翻译，已保留原文件");
+        }
+        Ok(!self.matched)
+    }
+    pub fn verify_language(&self, language: &str) -> Work<()> {
+        if !self.matched && !subtitle_text::dialogue(&self.cues, language, true) {
+            return Err("字幕与媒体库语言不符，未写入");
+        }
+        Ok(())
     }
 }

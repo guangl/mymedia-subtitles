@@ -1,4 +1,5 @@
 use super::{Cue, align, parse, render, render_text, verify_rendered};
+use super::{eligibility, providers};
 #[test]
 fn validates_srt_and_resists_ambiguous_shifts() {
     let cues = parse("1\r\n00:00:01,010 --> 00:00:02,030\r\n中文\r\n".as_bytes()).unwrap();
@@ -78,4 +79,180 @@ fn only_the_requested_shift_can_change_remote_cues() {
     ] {
         assert!(verify_rendered(&cues, 4., -500, 1, &changed).is_err());
     }
+}
+
+#[test]
+fn intake_does_not_promote_rechecks_and_respects_review() {
+    assert!(!super::eligibility::intake(
+        true, false, false, true, true, true
+    ));
+    assert!(super::eligibility::intake(
+        false, false, false, true, false, false
+    ));
+    let mut v = super::eligibility::Evidence {
+        present: true,
+        chinese: true,
+        explicit: false,
+        covered: false,
+        embedded: true,
+        sidecar: false,
+        unknown_sidecar: false,
+        unreviewed: true,
+        hard: false,
+        missing: false,
+        automatic: true,
+        review: false,
+    };
+    assert!(!v.needed(false));
+    assert!(v.needed(true));
+    v.explicit = true;
+    assert!(v.needed(false));
+    v.covered = true;
+    assert!(v.timing(true, false));
+    assert!(!v.timing(true, true));
+    v.review = true;
+    assert!(!v.timing(true, false));
+}
+
+#[test]
+fn revalidates_subtitle_ownership_and_public_identity() {
+    let stage = || eligibility::Stage {
+        task_changed: false,
+        unavailable: false,
+        stale: false,
+        permissions_changed: false,
+        disabled: false,
+        language_changed: false,
+        identity_changed: false,
+        timing: false,
+        eligible_timing: false,
+        needed: true,
+        automatic: true,
+        review: false,
+        covered: false,
+    };
+    let state = |facts: eligibility::Stage<bool>| {
+        facts
+            .transitions()
+            .into_iter()
+            .find(|v| v.0)
+            .map_or("running", |v| v.1)
+    };
+    assert_eq!(state(stage()), "running");
+    assert_eq!(
+        state(eligibility::Stage {
+            covered: true,
+            needed: false,
+            ..stage()
+        }),
+        "done"
+    );
+    assert_eq!(
+        state(eligibility::Stage {
+            permissions_changed: true,
+            covered: true,
+            ..stage()
+        }),
+        "paused"
+    );
+    assert_eq!(
+        state(eligibility::Stage {
+            stale: true,
+            disabled: true,
+            ..stage()
+        }),
+        "cancelled"
+    );
+    assert_eq!(
+        state(eligibility::Stage {
+            identity_changed: true,
+            ..stage()
+        }),
+        "queued"
+    );
+    assert_eq!(
+        state(eligibility::Stage {
+            automatic: false,
+            needed: false,
+            ..stage()
+        }),
+        "failed"
+    );
+    assert_eq!(
+        state(eligibility::Stage {
+            timing: true,
+            ..stage()
+        }),
+        "queued"
+    );
+    let mut claim = eligibility::Claim {
+        automatic: true,
+        review: true,
+        covered: true,
+    };
+    assert_eq!(claim.stop(false, || true).unwrap().0, "done");
+    assert_eq!(claim.stop(true, || false).unwrap().0, "paused");
+    assert!(claim.stop(true, || true).is_none());
+    assert!(claim.skip_review(false));
+    assert_eq!(claim.follow_up("done", false, "检查"), Some("检查"));
+    assert!(claim.follow_up("done", true, "检查").is_none());
+    assert!(claim.follow_up("failed", false, "检查").is_some());
+    assert!(claim.follow_up("queued", false, "检查").is_none());
+    claim.automatic = false;
+    assert_eq!(claim.stop(false, || false).unwrap().0, "cancelled");
+    claim.review = false;
+    assert_eq!(claim.stop(false, || false).unwrap().0, "failed");
+    assert!(!eligibility::valid_duration(0.));
+    assert!(eligibility::valid_duration(21600.));
+    assert!(!eligibility::valid_duration(21601.));
+    assert!(eligibility::restart(true, false, true, true));
+    assert!(eligibility::reset_source(true, false, true, true, false));
+    assert!(!eligibility::trusted(true, true, true));
+    let public = |consistent| eligibility::PublicIdentity {
+        public: true,
+        identified: true,
+        refreshed: true,
+        healthy: true,
+        collected: true,
+        trusted_title: true,
+        explicit_year: true,
+        unspecified_year: false,
+        dated: true,
+        no_date: false,
+        consistent,
+    };
+    assert!(public(true).eligible());
+    assert!(!public(false).eligible());
+    let existing = || eligibility::Existing {
+        automatic: true,
+        inactive: false,
+        same_version: true,
+        completed: true,
+        queued: false,
+        failed: false,
+        reserved: false,
+        timing: false,
+    };
+    assert!(existing().revisit(true));
+    assert!(existing().replace(true, true, false, false));
+    assert!(!existing().replace(true, true, false, true));
+    assert!(eligibility::completed(true, false));
+    assert!(eligibility::review(false, true));
+    assert!(eligibility::enabled(true, true, true, false));
+    assert!(providers::recovery(true, false, providers::BUSY).unwrap().0);
+    assert!(
+        !providers::recovery(true, false, providers::UNAVAILABLE)
+            .unwrap()
+            .0
+    );
+    assert!(providers::recovery(false, false, providers::BUSY).is_none());
+    assert!(providers::recovery(true, true, providers::BUSY).is_none());
+    assert!(providers::recovery(true, false, "未知").is_none());
+}
+
+#[test]
+fn only_uses_chinese_probe_summary_when_tracks_are_unavailable() {
+    assert!(super::captions::legacy_embedded("zh-CN", true, false));
+    assert!(!super::captions::legacy_embedded("en-US", true, false));
+    assert!(!super::captions::legacy_embedded("zh-CN", true, true));
 }
