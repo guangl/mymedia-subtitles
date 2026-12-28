@@ -6,8 +6,8 @@ mkdir -p coverage
 vars=$(cargo llvm-cov show-env --branch --sh)
 eval "$vars"
 cargo llvm-cov clean --workspace
-cargo test --workspace --locked | tee coverage/tests.log
-grep -Fxq "test tests::http_contract ... ok" coverage/tests.log
+cargo test --workspace --all-features --locked | tee coverage/tests.log
+grep -Fxq "test tests::render_contract ... ok" coverage/tests.log
 cargo build --locked
 python3 tests/scenarios.py "$CARGO_TARGET_DIR/debug/mymedia-subtitles"
 cargo llvm-cov report -p mymedia-subtitles -p subtitle-core --lcov --output-path coverage/results.lcov --ignore-filename-regex '/tests/'

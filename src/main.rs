@@ -1,5 +1,6 @@
-use axum::{Json, Router, http::StatusCode, routing::post};
-use serde_json::{Value, json};
+use axum::Router;
+use connectrpc::Limits;
+use std::sync::Arc;
 use std::{
     env,
     error::Error,
@@ -14,16 +15,8 @@ mod operation;
 #[path = "../tests/unit/http.rs"]
 mod tests;
 
-async fn handle(
-    Json(input): Json<operation::Request>,
-) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    operation::process(input).map(Json).map_err(|message| {
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({"error":message})),
-        )
-    })
-}
+mod rpc;
+connectrpc::include_generated!();
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
@@ -51,7 +44,22 @@ where
 {
     let listener = listener?;
     eprintln!("http://{}", listener.local_addr()?);
-    let app = Router::new().route("/v1/subtitles", post(handle));
+    let rpc = connectrpc::Router::new()
+        .add_service(Arc::new(rpc::Service))
+        .with_route_limits(
+            "/mymedia.subtitles.v1.SubtitlesService/Render",
+            Limits::default()
+                .with_max_request_body_size(8 * 1024 * 1024)
+                .with_max_message_size(8 * 1024 * 1024),
+        )
+        .with_route_limits(
+            "/mymedia.subtitles.v1.SubtitlesService/Lookup",
+            Limits::default()
+                .with_max_request_body_size(4096)
+                .with_max_message_size(16 * 1024 * 1024),
+        )
+        .into_axum_service();
+    let app = Router::new().route_service("/mymedia.subtitles.v1.SubtitlesService/{method}", rpc);
     axum::serve(listener, app.into_make_service())
         .with_graceful_shutdown(async move {
             let _ = shutdown.await;

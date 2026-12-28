@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 expected = {path.resolve() for root in ("src", "core/src") for path in Path(root).rglob("*.rs")}
+expected.add(Path("build.rs").resolve())
 report, = json.loads(Path("coverage/results.json").read_text())["data"]
 actual = {Path(f["filename"]).resolve() for f in report["files"]}
 if expected != actual:

@@ -1,0 +1,42 @@
+syntax = "proto3";
+package mymedia.subtitles.v1;
+
+service SubtitlesService {
+  rpc Lookup(LookupRequest) returns (LookupResponse);
+  rpc Render(RenderRequest) returns (RenderResponse);
+}
+message Cue {
+  int64 start_ms = 1;
+  int64 end_ms = 2;
+  string text = 3;
+}
+message RenderRequest {
+  // Supply either raw SRT or the existing timeline, never both.
+  string srt = 1;
+  double duration = 2;
+  int64 offset_ms = 3;
+  repeated Cue cues = 4;
+}
+message RenderResponse {
+  string srt = 1;
+  uint32 count = 2;
+}
+
+// For a public library only. No paths, URLs or API keys are accepted.
+message LookupRequest {
+  string opensubtitles_hash = 1; // 16 hexadecimal digits, optional
+  string shooter_hash = 2; // four semicolon-separated 32-digit hex digests, optional
+  uint64 size = 3; // required for opensubtitles
+  string language = 4;
+  bool allow_foreign = 5;
+  double duration = 6;
+}
+message Track {
+  string srt = 1;
+  string label = 2;
+  bool matched = 3;
+  string source = 4;
+}
+message LookupResponse {
+  repeated Track candidates = 1;
+}

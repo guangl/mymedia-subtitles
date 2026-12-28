@@ -1,4 +1,4 @@
-use super::{align, parse, render};
+use super::{Cue, align, parse, render, render_text, verify_rendered};
 #[test]
 fn validates_srt_and_resists_ambiguous_shifts() {
     let cues = parse("1\r\n00:00:01,010 --> 00:00:02,030\r\n中文\r\n".as_bytes()).unwrap();
@@ -45,4 +45,37 @@ fn rejects_malformed_timestamps_text_order_and_cue_overflow() {
     assert!(parse(b"").is_err());
     assert!(parse(&[255]).is_err());
     assert!(parse(format!("{line}\n\n").repeat(10001).as_bytes()).is_err());
+}
+
+#[test]
+fn structured_cues_cannot_inject_srt_blocks_or_bypass_limits() {
+    let mut cue = Cue {
+        start: 0,
+        end: 1000,
+        text: "本集".into(),
+    };
+    assert!(render_text(&vec![cue.clone(); 10001], 20., 0).is_err());
+    for text in ["hello\n\n2", "hello --> there", " ", &"a".repeat(4001)] {
+        cue.text = text.into();
+        assert!(render_text(std::slice::from_ref(&cue), 20., 0).is_err());
+    }
+}
+
+#[test]
+fn only_the_requested_shift_can_change_remote_cues() {
+    let cues = parse(b"1\n00:00:01,000 --> 00:00:02,000\nHello").unwrap();
+    let result = render_text(&cues, 4., -500).unwrap();
+    assert!(verify_rendered(&cues, 4., -500, 1, &result).is_ok());
+    assert!(verify_rendered(&cues, 4., -500, 0, &result).is_err());
+    assert!(verify_rendered(&cues, 4., -500, 1, &"a".repeat(4 * 1024 * 1024 + 1)).is_err());
+    assert!(verify_rendered(&cues, 4., i64::MAX, 1, &result).is_err());
+    for changed in [
+        "bad".to_owned(),
+        result.repeat(2),
+        result.replace("00,500", "00,600"),
+        result.replace("01,500", "01,600"),
+        result.replace("Hello", "World"),
+    ] {
+        assert!(verify_rendered(&cues, 4., -500, 1, &changed).is_err());
+    }
 }

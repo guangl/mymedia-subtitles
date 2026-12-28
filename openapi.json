@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "mymedia-subtitles",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "description": "ConnectRPC Lookup 和 Render 的 JSON 调试格式。二进制协议见 src/rpc.proto。"
   },
   "servers": [
     {
@@ -10,9 +11,9 @@
     }
   ],
   "paths": {
-    "/v1/subtitles": {
+    "/mymedia.subtitles.v1.SubtitlesService/Render": {
       "post": {
-        "operationId": "subtitles",
+        "operationId": "Render",
         "requestBody": {
           "required": true,
           "content": {
@@ -27,21 +28,56 @@
                     "type": "number",
                     "exclusiveMinimum": 0
                   },
-                  "offset_ms": {
-                    "type": "integer",
-                    "format": "int64",
-                    "default": 0
+                  "offsetMs": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]+$"
+                  },
+                  "cues": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "startMs": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+$"
+                        },
+                        "endMs": {
+                          "type": "string",
+                          "pattern": "^-?[0-9]+$"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "endMs",
+                        "text"
+                      ]
+                    }
                   }
                 },
                 "required": [
-                  "srt",
                   "duration"
+                ],
+                "oneOf": [
+                  {
+                    "required": [
+                      "srt"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "cues"
+                    ]
+                  }
                 ]
               },
               "example": {
                 "srt": "1\n00:00:01,000 --> 00:00:02,000\n你好",
                 "duration": 5,
-                "offset_ms": 500
+                "offsetMs": "500"
               }
             }
           }
@@ -52,22 +88,146 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "srt": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
           },
-          "422": {
-            "description": "输入校验失败"
-          },
           "400": {
-            "description": "JSON 语法错误"
+            "description": "参数无效或字幕校验失败"
           },
           "413": {
             "description": "请求体过大"
           },
           "415": {
             "description": "请使用 application/json"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Connect-Protocol-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ]
+      }
+    },
+    "/mymedia.subtitles.v1.SubtitlesService/Lookup": {
+      "post": {
+        "operationId": "Lookup",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "opensubtitlesHash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{16}$"
+                  },
+                  "size": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "shooterHash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{32}(;[0-9a-fA-F]{32}){3}$"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "duration": {
+                    "type": "number",
+                    "minimum": 0.001,
+                    "maximum": 86400
+                  },
+                  "allowForeign": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "language",
+                  "duration"
+                ],
+                "dependentRequired": {
+                  "opensubtitlesHash": [
+                    "size"
+                  ]
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "opensubtitlesHash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "shooterHash"
+                    ]
+                  }
+                ]
+              },
+              "example": {
+                "opensubtitlesHash": "0123456789abcdef",
+                "size": "1048576",
+                "language": "en",
+                "duration": 600
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "字幕候选，未命中时为空。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "matched": {
+                            "type": "boolean"
+                          },
+                          "srt": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "指纹、语言或时长无效"
+          },
+          "503": {
+            "description": "来源暂不可用"
           }
         }
       }

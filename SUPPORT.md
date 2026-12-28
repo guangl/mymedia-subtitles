@@ -1,6 +1,6 @@
 # 片屿字幕校时使用帮助
 
-先按[快速开始](README.md#快速开始)在本机试用。HTTP 排错请先核对端口 `8791` 和 `Content-Type: application/json`。
+先按[快速开始](README.md#快速开始)在本机试用。RPC 排错请先核对端口 `8791`、`Connect-Protocol-Version: 1` 和 Content-Type。二进制使用 `application/proto`，调试 JSON 使用 `application/json`。
 
 | 现象 | 排查方法 |
 | --- | --- |

@@ -12,7 +12,7 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace
 ```
 
-同步检查[命令行和标准输入](src/operation.rs)、[HTTP 路由](src/main.rs)与[核心库](core/src)。修改字段时更新 [OpenAPI](openapi.json)、[使用手册](docs/index.html)和[回归测试](tests/)。新增用例请登记到[命令行场景](tests/scenarios.txt)或[Rust 测试清单](tests/rust-cases.txt)。
+同步检查[命令行和标准输入](src/operation.rs)、[RPC 服务](src/rpc.rs)与[核心库](core/src)。修改 [Protobuf](src/rpc.proto) 后运行 `(cd src && buf build rpc.proto --as-file-descriptor-set -o rpc.bin)`，同步更新 [OpenAPI](openapi.json)、[使用手册](docs/index.html)和[回归测试](tests/)。新增用例请登记到[命令行场景](tests/scenarios.txt)或[Rust 测试清单](tests/rust-cases.txt)。
 
 按[验证说明](README.md#验证)准备工具，运行 `bash ci/verify.sh`。修改文档后运行 `python3 tests/check_site.py` 和 `node --check docs/site.js`。
 

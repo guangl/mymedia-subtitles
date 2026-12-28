@@ -18,9 +18,12 @@ for file in LICENSE NOTICE THIRD_PARTY.md; do
   docker exec "$id" cat "/usr/share/doc/mymedia-subtitles/$file" | cmp - "$file"
 done
 url="http://$(docker port "$id" 8791/tcp)"
-request=(curl -sS --max-time 10 --retry 5 --retry-connrefused)
-sample=$(jq -ce '.paths[].post.requestBody.content["application/json"].example' openapi.json)
-"${request[@]}" -f --json "$sample" "$url/v1/subtitles" | jq -e 'type == "object"' >/dev/null
+request=(curl -sS -H 'Connect-Protocol-Version: 1' --max-time 10 --retry 5 --retry-connrefused)
+sample=$(jq -ce '.paths["/mymedia.subtitles.v1.SubtitlesService/Render"].post.requestBody.content["application/json"].example' openapi.json)
+"${request[@]}" -f --json "$sample" "$url/mymedia.subtitles.v1.SubtitlesService/Render" | jq -e '.count == 1 and (.srt | contains("00:00:01,500"))' >/dev/null
+
+lookup=$(jq -ce '.paths["/mymedia.subtitles.v1.SubtitlesService/Lookup"].post.requestBody.content["application/json"].example' openapi.json)
+"${request[@]}" -f --json "$lookup" "$url/mymedia.subtitles.v1.SubtitlesService/Lookup" | jq -e '(.candidates // []) == []' >/dev/null
 
 mkdir -p dist
 docker save "$image" | gzip -1 > "dist/mymedia-subtitles-$version-linux-$arch.tar.gz"

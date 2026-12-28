@@ -15,13 +15,15 @@ name = "mymedia-subtitles"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "校验 UTF-8 SRT 字幕，按毫秒平移时间轴，或用一段 PCM 音频估算固定延迟。"
+description = "按影片指纹查找公开字幕，校验 UTF-8 SRT 字幕，平移时间轴或用 PCM 音频估算固定延迟。"
 repository = "https://github.com/guangl/mymedia-subtitles"
 readme = "README.md"
 publish = false
 
 [dependencies]
-subtitle-core = { path = "core" }
+buffa = { version = "0.9.2", features = ["json"] }
+connectrpc = { version = "0.10.0", default-features = false, features = ["axum", "json"] }
+subtitle-core = { path = "core", features = ["sources"] }
 axum = "0.8.9"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json.workspace = true
@@ -29,3 +31,6 @@ tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "net", "s
 
 [dev-dependencies]
 tokio = { version = "1.55.0", features = ["io-util", "sync", "time"] }
+
+[build-dependencies]
+connectrpc-build = "0.10.0"
