@@ -22,7 +22,7 @@ message RenderResponse {
   uint32 count = 2;
 }
 
-// For a public library only. No paths, URLs or API keys are accepted.
+// Public libraries only. No media paths, arbitrary URLs or source keys.
 message LookupRequest {
   string opensubtitles_hash = 1; // 16 hexadecimal digits, optional
   string shooter_hash = 2; // four semicolon-separated 32-digit hex digests, optional
@@ -30,6 +30,10 @@ message LookupRequest {
   string language = 4;
   bool allow_foreign = 5;
   double duration = 6;
+  // Optional SRT filename under the operator configured output directory.
+  string destination = 7;
+  bool translate = 8;
+  optional uint32 retries = 9;
 }
 message Track {
   string srt = 1;
@@ -39,4 +43,6 @@ message Track {
 }
 message LookupResponse {
   repeated Track candidates = 1;
+  string written = 2;
+  bool translated = 3;
 }

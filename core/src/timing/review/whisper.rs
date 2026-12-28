@@ -233,3 +233,27 @@ fn token_words(bytes: &[u8], mode: Mode) -> Option<Vec<Word>> {
     }
     Some(result)
 }
+
+/// Match DTW heads by vocabulary and layer counts, including renamed models.
+pub fn preset(header: &[u8; 40], multilingual: bool) -> Option<&'static str> {
+    let fields = header.as_chunks::<4>().0;
+    let field = |i: usize| u32::from_le_bytes(fields[i]);
+    if field(0) != 0x67676d6c {
+        return None;
+    }
+    let architecture = match (field(1), field(5), field(9)) {
+        (51864, 4, 4) => Some("tiny.en"),
+        (51864, 6, 6) => Some("base.en"),
+        (51864, 12, 12) => Some("small.en"),
+        (51864, 24, 24) => Some("medium.en"),
+        (51865, 4, 4) => Some("tiny"),
+        (51865, 6, 6) => Some("base"),
+        (51865, 12, 12) => Some("small"),
+        (51865, 24, 24) => Some("medium"),
+        (51866, 32, 32) => Some("large.v3"),
+        (51866, 32, 4) => Some("large.v3.turbo"),
+        // Large v1 and v2 share this header but require different heads.
+        _ => None,
+    }?;
+    (!multilingual || !architecture.ends_with(".en")).then_some(architecture)
+}

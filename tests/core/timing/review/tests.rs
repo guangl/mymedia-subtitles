@@ -122,3 +122,32 @@ fn chinese_tokens_require_detected_speech_and_preserve_distinct_dtw_positions() 
     report["transcription"][0]["tokens"][1]["t_dtw"] = json!(-1);
     assert!(whisper::chinese_words(report.to_string().as_bytes()).is_none());
 }
+
+#[test]
+fn checks_whisper_heads_and_multilingual_support_without_a_model_file() {
+    let header = |vocab: u32, audio: u32, text: u32| {
+        let mut bytes = [0u8; 40];
+        for (index, value) in [(0, 0x67676d6c), (1, vocab), (5, audio), (9, text)] {
+            bytes[index * 4..index * 4 + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        bytes
+    };
+    assert_eq!(whisper::preset(&[0; 40], false), None);
+    for (n, name) in [(4, "tiny"), (6, "base"), (12, "small"), (24, "medium")] {
+        assert_eq!(
+            whisper::preset(&header(51864, n, n), false).unwrap(),
+            format!("{name}.en")
+        );
+        assert_eq!(whisper::preset(&header(51864, n, n), true), None);
+        assert_eq!(whisper::preset(&header(51865, n, n), true), Some(name));
+    }
+    assert_eq!(whisper::preset(&header(51865, 32, 32), true), None);
+    assert_eq!(
+        whisper::preset(&header(51866, 32, 32), true),
+        Some("large.v3")
+    );
+    assert_eq!(
+        whisper::preset(&header(51866, 32, 4), true),
+        Some("large.v3.turbo")
+    );
+}

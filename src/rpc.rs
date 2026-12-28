@@ -1,3 +1,4 @@
+use crate::download;
 use crate::mymedia::subtitles::v1::{
     LookupRequest, LookupResponse, RenderRequest, RenderResponse, SubtitlesService, Track,
 };
@@ -11,21 +12,30 @@ pub(super) struct Service;
 impl SubtitlesService for Service {
     async fn lookup(
         &self,
-        _: RequestContext,
+        ctx: RequestContext,
         request: ServiceRequest<'_, LookupRequest>,
     ) -> ServiceResult<LookupResponse> {
         let input = request.to_owned_message();
+        let output =
+            download::Output::request(&input, ctx.header("authorization").map(|v| v.as_bytes()))?;
         let query = Fingerprints {
             open: &input.opensubtitles_hash,
             shooter: &input.shooter_hash,
             size: input.size,
             language: &input.language,
-            allow_foreign: input.allow_foreign,
+            allow_foreign: input.allow_foreign || input.translate,
             duration: input.duration,
         };
         let key = env::var("MYMEDIA_OPENSUBTITLES_API_KEY").ok();
-        let candidates = query.lookup(key).await.map_err(lookup_error)?;
+        let mut candidates = query.lookup(key).await.map_err(lookup_error)?;
+        let (written, translated) = if let Some(output) = output {
+            output.finish(&input, &mut candidates).await?
+        } else {
+            (String::new(), false)
+        };
         Response::ok(LookupResponse {
+            written,
+            translated,
             candidates: candidates.into_iter().map(track).collect(),
             ..Default::default()
         })
