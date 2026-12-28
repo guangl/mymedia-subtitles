@@ -1,0 +1,12 @@
+stdin-json
+invalid-request
+invalid-payload
+invalid-bind
+normalize-srt
+signed-shift-no-overwrite
+reject-out-of-range
+invalid-arguments
+reject-broken-srt
+silence-preserves-timing
+align-pcm
+reject-invalid-pcm

@@ -1,0 +1,76 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "mymedia-subtitles",
+    "version": "1.0.0-rc.30"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8791"
+    }
+  ],
+  "paths": {
+    "/v1/subtitles": {
+      "post": {
+        "operationId": "subtitles",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "srt": {
+                    "type": "string"
+                  },
+                  "duration": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "offset_ms": {
+                    "type": "integer",
+                    "format": "int64",
+                    "default": 0
+                  }
+                },
+                "required": [
+                  "srt",
+                  "duration"
+                ]
+              },
+              "example": {
+                "srt": "1\n00:00:01,000 --> 00:00:02,000\n你好",
+                "duration": 5,
+                "offset_ms": 500
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "字幕校时结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入校验失败"
+          },
+          "400": {
+            "description": "JSON 语法错误"
+          },
+          "413": {
+            "description": "请求体过大"
+          },
+          "415": {
+            "description": "请使用 application/json"
+          }
+        }
+      }
+    }
+  }
+}

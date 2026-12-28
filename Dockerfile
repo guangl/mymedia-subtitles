@@ -1,0 +1,13 @@
+FROM rust:slim-bookworm AS build
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY core/ core/
+COPY src/ src/
+RUN cargo build --locked --release --bin mymedia-subtitles
+FROM debian:bookworm-slim
+COPY LICENSE NOTICE THIRD_PARTY.md /usr/share/doc/mymedia-subtitles/
+COPY --from=build /src/target/release/mymedia-subtitles /usr/local/bin/
+USER 65532:65532
+EXPOSE 8791
+ENTRYPOINT ["mymedia-subtitles"]
+CMD ["serve", "0.0.0.0:8791"]
