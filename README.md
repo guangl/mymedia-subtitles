@@ -13,6 +13,8 @@
 
 [版本记录](CHANGELOG.md) · [使用帮助](SUPPORT.md) · [参与贡献](CONTRIBUTING.md) · [安全政策](SECURITY.md) · [第三方声明](THIRD_PARTY.md)
 
+[时间轴复核](core/src/timing/review/mod.rs)负责候选验收、原声抽样和转写结果比对。宿主提供音频和本地工具。
+
 ## 快速开始
 
 使用稳定版 Rust，在仓库根目录运行 `cargo install --locked --path .`。独立部署时，请使用包含本次协议更新的代码构建服务镜像。服务没有内置鉴权，示例仅向本机开放端口。

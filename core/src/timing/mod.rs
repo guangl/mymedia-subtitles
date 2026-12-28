@@ -2,6 +2,8 @@
 use super::Cue;
 
 pub mod japanese;
+#[cfg(feature = "sources")]
+pub mod review;
 pub mod speech;
 #[cfg(test)]
 #[path = "../../../tests/core/timing/tests.rs"]
