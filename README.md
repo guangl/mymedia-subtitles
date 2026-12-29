@@ -49,11 +49,9 @@ mymedia-subtitles align sample.srt sample.pcm
 
 公开库可以通过一次 [Lookup](src/rpc.proto) 同时提交 OpenSubtitles 的 16 位十六进制指纹、文件字节数和射手的四段摘要，也可以只提供其中一种指纹。请求还包括目标语言、是否接受外语字幕、视频时长。服务从本机环境变量 `MYMEDIA_OPENSUBTITLES_API_KEY` 读取密钥。未配置密钥时跳过该来源，射手仍可用。运行容器时可通过 `-e MYMEDIA_OPENSUBTITLES_API_KEY` 传入已导出的变量。独立运行时请安装 FFmpeg，容器已包含它。
 
-可选的[翻译](src/download.rs)使用同一个 Lookup。服务端设置独立的 `MYMEDIA_SUBTITLES_OUTPUT_TOKEN`，调用者在 Authorization 头发送对应的 Bearer 令牌。基本查询无需令牌。
+字幕服务只返回原始候选。需要翻译时设置 `allowForeign: true`，由调用方核对时间轴并决定翻译哪条字幕。片屿主服务读取 `MYMEDIA_TRANSLATION_URL`、`MYMEDIA_TRANSLATION_TOKEN` 和 `MYMEDIA_TRANSLATION_RETRIES`，只发送已选中的对白与上下文。字幕服务无需翻译凭据。
 
-- 字幕服务不写文件。指定非空 `destination` 会返回参数错误，响应的 `written` 为空。需要导出时，在片屿主服务设置 `MYMEDIA_SUBTITLES_EXPORT=1` 和 `MYMEDIA_SUBTITLES_OUTPUT_DIR`，将已有的可写绝对目录挂载到主服务。
-- 可独立开启 `translate: true`。目标语言缺失时才将外语对白分批发往 `MYMEDIA_TRANSLATION_URL`，由字幕服务持有 `MYMEDIA_TRANSLATION_TOKEN`。可选的 `retries` 是每批额外重试次数，省略时默认一次，零次禁用重试。译文核验通过后保留原时间轴并返回 `translated: true`。不发送文件名、路径或指纹给翻译服务。
-- [回环测试](tests/download.py)使用调试程序、模拟字幕源和翻译接口验证翻译、越权拒绝和无文件写入。
+旧请求的非空 `destination`、`translate: true` 或指定的 `retries` 会返回参数错误。请先升级主服务，再更新字幕服务。需要导出时，在主服务设置 `MYMEDIA_SUBTITLES_EXPORT=1` 和 `MYMEDIA_SUBTITLES_OUTPUT_DIR`，挂载已有可写绝对目录。要同时导出选中并翻译的外语候选，在主服务启用 `MYMEDIA_SUBTITLES_TRANSLATE=1`。[回环测试](tests/download.py)检查外语候选、旧请求拒绝和无文件写入。
 
 两个来源共用 24 秒预算。OpenSubtitles 选出首条合格字幕后停止消耗下载额度，射手按语言、时间轴和对白筛选。合并后最多返回三条候选，每条包含来源、语言、是否匹配和完整 SRT，片屿再根据本地音频复核。私密库不调用 Lookup 或 Render。
 

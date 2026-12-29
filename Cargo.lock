@@ -1227,7 +1227,6 @@ dependencies = [
  "buffa",
  "connectrpc",
  "connectrpc-build",
- "reqwest",
  "serde",
  "serde_json",
  "subtitle-core",

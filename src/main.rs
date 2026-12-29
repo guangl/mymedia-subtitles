@@ -10,7 +10,6 @@ use std::{
 };
 use tokio::net::TcpListener;
 
-mod download;
 mod operation;
 #[cfg(test)]
 #[path = "../tests/unit/http.rs"]

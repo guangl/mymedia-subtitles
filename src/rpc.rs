@@ -1,4 +1,3 @@
-use crate::download;
 use crate::mymedia::subtitles::v1::{
     LookupRequest, LookupResponse, RenderRequest, RenderResponse, SubtitlesService, Track,
 };
@@ -12,29 +11,27 @@ pub(super) struct Service;
 impl SubtitlesService for Service {
     async fn lookup(
         &self,
-        ctx: RequestContext,
+        _: RequestContext,
         request: ServiceRequest<'_, LookupRequest>,
     ) -> ServiceResult<LookupResponse> {
         let input = request.to_owned_message();
-        let output =
-            download::Output::request(&input, ctx.header("authorization").map(|v| v.as_bytes()))?;
+        // Reject legacy side-effect requests explicitly, including old clients.
+        if !input.destination.is_empty() || input.translate || input.retries.is_some() {
+            return Err(ConnectError::invalid_argument(
+                "请在主服务配置字幕导出、翻译和重试",
+            ));
+        }
         let query = Fingerprints {
             open: &input.opensubtitles_hash,
             shooter: &input.shooter_hash,
             size: input.size,
             language: &input.language,
-            allow_foreign: input.allow_foreign || input.translate,
+            allow_foreign: input.allow_foreign,
             duration: input.duration,
         };
         let key = env::var("MYMEDIA_OPENSUBTITLES_API_KEY").ok();
-        let mut candidates = query.lookup(key).await.map_err(lookup_error)?;
-        let translated = if let Some(output) = output {
-            output.finish(&input, &mut candidates).await?
-        } else {
-            false
-        };
+        let candidates = query.lookup(key).await.map_err(lookup_error)?;
         Response::ok(LookupResponse {
-            translated,
             candidates: candidates.into_iter().map(track).collect(),
             ..Default::default()
         })

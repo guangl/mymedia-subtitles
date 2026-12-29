@@ -30,7 +30,8 @@ message LookupRequest {
   string language = 4;
   bool allow_foreign = 5;
   double duration = 6;
-  // Optional SRT filename under the operator configured output directory.
+  // Legacy fields retained to reject requests for host-only actions.
+  // Leave destination empty, translate false and retries unset.
   string destination = 7;
   bool translate = 8;
   optional uint32 retries = 9;
@@ -43,6 +44,7 @@ message Track {
 }
 message LookupResponse {
   repeated Track candidates = 1;
+  // Legacy output fields must stay empty and false.
   string written = 2;
   bool translated = 3;
 }

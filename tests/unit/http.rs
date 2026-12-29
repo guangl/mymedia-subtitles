@@ -46,6 +46,14 @@ async fn render_contract() {
     for (method, body, status, fragment) in [
         ("Lookup", lookup.as_str(), 200, "{}"),
         ("Lookup", malformed, 400, "invalid_argument"),
+        (
+            "Lookup",
+            r#"{"destination":"test.srt"}"#,
+            400,
+            "invalid_argument",
+        ),
+        ("Lookup", r#"{"translate":true}"#, 400, "invalid_argument"),
+        ("Lookup", r#"{"retries":0}"#, 400, "invalid_argument"),
         ("Render", timeline, 200, "00:00:00,500 --> 00:00:01,500"),
         ("Render", mixed, 400, "invalid_argument"),
         ("Render", invalid, 400, "invalid_argument"),
