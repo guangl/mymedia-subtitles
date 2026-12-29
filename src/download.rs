@@ -1,22 +1,15 @@
-//! Optional export of public, fingerprint-matched subtitles. The service
-//! operator owns the output directory and translation credentials.
+//! Authorized, request-scoped translation. Only the host publishes files.
 use crate::mymedia::subtitles::v1::LookupRequest;
 use connectrpc::ConnectError;
 use serde::Deserialize;
 use serde_json::json;
-use std::{
-    env,
-    io::Write,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{env, time::Duration};
 use subtitle_core::{
     captions::validate_translation,
     parse,
     providers::{self, Track, target_language},
     render_text, subtitle_text,
 };
-use tempfile::NamedTempFile;
 
 #[cfg(test)]
 #[path = "../tests/unit/download.rs"]
@@ -24,9 +17,7 @@ mod tests;
 
 type Result<T> = std::result::Result<T, ConnectError>;
 
-pub(super) struct Output {
-    target: Option<PathBuf>,
-}
+pub(super) struct Output;
 
 fn setting(name: &str) -> Result<String> {
     env::var(name)
@@ -35,74 +26,28 @@ fn setting(name: &str) -> Result<String> {
         .ok_or_else(|| ConnectError::failed_precondition("字幕服务未启用该功能"))
 }
 
-fn destination(root: &Path, name: &str) -> Result<PathBuf> {
-    if !root.is_absolute() || !root.is_dir() {
-        return Err(ConnectError::failed_precondition(
-            "请配置已有的字幕输出目录",
-        ));
-    }
-    if name.len() > 255
-        || name.starts_with('.')
-        || name.trim() != name
-        || name.contains(['/', '\\', ':'])
-        || name.chars().any(char::is_control)
-        || !name.ends_with(".srt")
-    {
-        return Err(ConnectError::invalid_argument(
-            "请提供不含目录的 SRT 文件名",
-        ));
-    }
-    Ok(root.join(name))
-}
-
-fn publish(path: &Path, text: &str) -> Result<()> {
-    let failure = |_| ConnectError::internal("无法写入字幕输出目录");
-    let mut temp = NamedTempFile::new_in(path.parent().unwrap()).map_err(failure)?;
-    temp.write_all(text.as_bytes()).map_err(failure)?;
-    temp.as_file().sync_all().map_err(failure)?;
-    temp.persist_noclobber(path).map_err(|e| {
-        if e.error.kind() == std::io::ErrorKind::AlreadyExists {
-            ConnectError::already_exists("目标字幕已存在")
-        } else {
-            failure(e.error)
-        }
-    })?;
-    Ok(())
-}
-
 impl Output {
     pub(super) fn request(
         input: &LookupRequest,
         authorization: Option<&[u8]>,
     ) -> Result<Option<Self>> {
-        if input.destination.is_empty() && !input.translate {
+        if !input.destination.is_empty() {
+            return Err(ConnectError::invalid_argument("请在主服务配置字幕导出"));
+        }
+        if !input.translate {
             return Ok(None);
         }
         let secret = setting("MYMEDIA_SUBTITLES_OUTPUT_TOKEN")?;
         if authorization != Some(format!("Bearer {secret}").as_bytes()) {
-            return Err(ConnectError::unauthenticated("字幕写入或翻译未授权"));
+            return Err(ConnectError::unauthenticated("字幕翻译未授权"));
         }
-        let target = if input.destination.is_empty() {
-            None
-        } else {
-            let root = setting("MYMEDIA_SUBTITLES_OUTPUT_DIR")?;
-            let path = destination(Path::new(&root), &input.destination)?;
-            if path.symlink_metadata().is_ok() {
-                return Err(ConnectError::already_exists("目标字幕已存在"));
-            }
-            Some(path)
-        };
-        Ok(Some(Self { target }))
+        Ok(Some(Self))
     }
 
-    pub(super) async fn finish(
-        self,
-        input: &LookupRequest,
-        tracks: &mut [Track],
-    ) -> Result<(String, bool)> {
+    pub(super) async fn finish(self, input: &LookupRequest, tracks: &mut [Track]) -> Result<bool> {
         // Lookup sorts native candidates ahead of foreign candidates.
         let Some(best) = tracks.first_mut() else {
-            return Ok((String::new(), false));
+            return Ok(false);
         };
         let mut translated = false;
         if !best.matched && input.translate {
@@ -113,17 +58,7 @@ impl Output {
             best.label = target_language(&input.language).to_owned();
             translated = true;
         }
-        let mut written = String::new();
-        if best.matched
-            && let Some(target) = self.target
-        {
-            let text = best.srt.clone();
-            tokio::task::spawn_blocking(move || publish(&target, &text))
-                .await
-                .map_err(|_| ConnectError::internal("写入字幕失败"))??;
-            written = input.destination.clone();
-        }
-        Ok((written, translated))
+        Ok(translated)
     }
 }
 

@@ -28,13 +28,12 @@ impl SubtitlesService for Service {
         };
         let key = env::var("MYMEDIA_OPENSUBTITLES_API_KEY").ok();
         let mut candidates = query.lookup(key).await.map_err(lookup_error)?;
-        let (written, translated) = if let Some(output) = output {
+        let translated = if let Some(output) = output {
             output.finish(&input, &mut candidates).await?
         } else {
-            (String::new(), false)
+            false
         };
         Response::ok(LookupResponse {
-            written,
             translated,
             candidates: candidates.into_iter().map(track).collect(),
             ..Default::default()

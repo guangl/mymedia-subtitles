@@ -1,7 +1,4 @@
-use super::{
-    Sources, UNAVAILABLE, body, bounded,
-    rate::{Limit, SPACING},
-};
+use super::{Sources, UNAVAILABLE, body, bounded};
 use crate::{
     Work,
     shooter::{API, BAD, Ticket, tickets},
@@ -11,7 +8,6 @@ use std::{collections::VecDeque, time::Duration};
 
 const REQUEST: Duration = Duration::from_secs(10);
 const MAX_REPLY: usize = 64 * 1024;
-static LIMIT: Limit = Limit::new(SPACING);
 
 // Only the debug executable can route the fixed Shooter API to a loopback
 // fixture. Ticket validation still uses the real source and query syntax.
@@ -27,25 +23,25 @@ fn endpoint(url: &str) -> String {
     url.to_owned()
 }
 
-fn checked(response: Response) -> Work<Response> {
-    LIMIT.check(&response)?;
-    match response.status() {
-        StatusCode::OK => Ok(response),
-        status if status.is_server_error() || status == StatusCode::REQUEST_TIMEOUT => {
-            Err(UNAVAILABLE)
-        }
-        _ => Err(BAD),
-    }
-}
-
 impl Sources {
+    fn checked(&self, response: Response) -> Work<Response> {
+        self.pacing.shooter.check(&response)?;
+        match response.status() {
+            StatusCode::OK => Ok(response),
+            status if status.is_server_error() || status == StatusCode::REQUEST_TIMEOUT => {
+                Err(UNAVAILABLE)
+            }
+            _ => Err(BAD),
+        }
+    }
+
     pub async fn shooter_lookup(
         &self,
         hash: &str,
         label: &str,
         allowed: impl FnOnce() -> bool,
     ) -> Work<Option<VecDeque<Ticket>>> {
-        LIMIT.permit().await?;
+        self.pacing.shooter.permit().await?;
         if !allowed() {
             return Ok(None);
         }
@@ -56,7 +52,7 @@ impl Sources {
             ("lang", if label == "zh" { "chn" } else { "eng" }),
         ];
         let request = self.http.post(endpoint(API)).form(&fields).timeout(REQUEST);
-        let response = checked(self.send(request).await?)?;
+        let response = self.checked(self.send(request).await?)?;
         tickets(&bounded(response, MAX_REPLY, BAD).await?).map(Some)
     }
 
@@ -65,7 +61,7 @@ impl Sources {
         ticket: &Ticket,
         allowed: impl FnOnce() -> bool,
     ) -> Work<Option<Vec<u8>>> {
-        LIMIT.permit().await?;
+        self.pacing.shooter.permit().await?;
         if !allowed() {
             return Ok(None);
         }
@@ -73,6 +69,8 @@ impl Sources {
             .http
             .get(endpoint(ticket.url.as_str()))
             .timeout(REQUEST);
-        body(checked(self.send(request).await?)?).await.map(Some)
+        body(self.checked(self.send(request).await?)?)
+            .await
+            .map(Some)
     }
 }

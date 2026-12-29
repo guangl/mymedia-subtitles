@@ -1,8 +1,9 @@
 //! Source access for hosts that can supply fingerprints or authorized public IDs.
 //! No file paths, database handles or network endpoints are accepted by the RPC.
 use crate::Work;
+use rate::{Limit, SPACING};
 use reqwest::{Client, RequestBuilder, Response, redirect::Policy};
-use std::{env, time::Duration};
+use std::{env, sync::Arc, time::Duration};
 
 pub use local::{
     BUSY, REJECTED, Source, TRANSCRIPTION_FAILED, local, named_sources, sources, target_language,
@@ -31,17 +32,43 @@ pub const UNAVAILABLE: &str = "暂未找到可用字幕，请检查下载源或�
 const MAX: usize = 4 * 1024 * 1024;
 const AGENT: &str = concat!("MyMedia v", env!("CARGO_PKG_VERSION"));
 
+/// The host shares pacing across jobs. Independent lookups get a fresh scope.
+pub struct Pacing {
+    shooter: Limit,
+    archive: Limit,
+}
+impl Default for Pacing {
+    fn default() -> Self {
+        Self {
+            shooter: Limit::new(SPACING),
+            archive: Limit::new(SPACING),
+        }
+    }
+}
+impl Pacing {
+    pub async fn before_remote_lookup(&self) -> Work<()> {
+        self.shooter.permit().await
+    }
+}
+
 pub struct Sources {
+    pacing: Arc<Pacing>,
     http: Client,
     #[cfg(test)]
     fixture: Option<tests::Fixture>,
 }
 
 impl Sources {
+    pub(crate) fn with_pacing(mut self, pacing: Arc<Pacing>) -> Self {
+        self.pacing = pacing;
+        self
+    }
+
     pub fn new() -> Work<Self> {
         let http = client()?;
         Ok(Self {
             http,
+            pacing: Arc::default(),
             #[cfg(test)]
             fixture: tests::fixture(),
         })

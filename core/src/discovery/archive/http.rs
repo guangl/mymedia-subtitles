@@ -1,12 +1,18 @@
 use super::{BAD, public};
-use crate::{Work, providers::Sources};
+use crate::{
+    Work,
+    providers::{Pacing, Sources},
+};
 use crate::{
     discovery::{Job, Storage},
     providers::UNAVAILABLE,
 };
 use reqwest::Url;
 use serde_json::Value;
-use std::time::{Duration, Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use tokio::time::timeout;
 
 pub(super) struct Access {
@@ -19,9 +25,9 @@ fn allowed(t: &impl Job) -> bool {
 }
 
 impl Access {
-    pub(super) fn new() -> Work<Self> {
+    pub(super) fn new(pacing: Arc<Pacing>) -> Work<Self> {
         Ok(Self {
-            client: Sources::new()?,
+            client: Sources::new()?.with_pacing(pacing),
             remaining: Duration::from_secs(24),
         })
     }

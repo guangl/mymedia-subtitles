@@ -1231,7 +1231,6 @@ dependencies = [
  "serde",
  "serde_json",
  "subtitle-core",
- "tempfile",
  "tokio",
 ]
 

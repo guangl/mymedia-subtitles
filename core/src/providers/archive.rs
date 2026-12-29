@@ -1,15 +1,10 @@
-use super::{
-    AGENT, Sources, UNAVAILABLE, bounded,
-    rate::{Limit, SPACING},
-};
+use super::{AGENT, Sources, UNAVAILABLE, bounded};
 use crate::{
     Work,
     archive::{BAD, mirror},
 };
 use reqwest::{Url, header};
 use std::time::Duration;
-
-static LIMIT: Limit = Limit::new(SPACING);
 
 impl Sources {
     pub async fn archive(
@@ -20,7 +15,7 @@ impl Sources {
     ) -> Work<Vec<u8>> {
         let mut redirected = false;
         loop {
-            LIMIT.permit().await?;
+            self.pacing.archive.permit().await?;
             if !allowed() {
                 return Err(UNAVAILABLE);
             }
@@ -30,7 +25,7 @@ impl Sources {
                 .header(header::USER_AGENT, AGENT)
                 .timeout(Duration::from_secs(9));
             let response = self.send(request).await?;
-            LIMIT.check(&response)?;
+            self.pacing.archive.check(&response)?;
             match response.status().as_u16() {
                 200 => return bounded(response, limit, BAD).await,
                 301 | 302 | 303 | 307 | 308 => {

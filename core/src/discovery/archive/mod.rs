@@ -38,8 +38,8 @@ impl Search {
         task.select(self.guard.clone());
     }
 
-    pub(crate) async fn lookup(
-        t: &impl Job,
+    pub(crate) async fn lookup<T: Job>(
+        t: &T,
         metadata: Metadata,
         allow_foreign: bool,
     ) -> Work<Option<Self>> {
@@ -49,7 +49,7 @@ impl Search {
         let Some(release) = Release::new(&metadata) else {
             return Ok(None);
         };
-        let mut access = Access::new()?;
+        let mut access = Access::new(T::Storage::pacing())?;
         let reply = access.json(t, release.query(), 128 * 1024).await?;
         let items = release.items(&reply);
         Ok((!items.is_empty()).then_some(Self {
@@ -131,7 +131,7 @@ pub(super) async fn prepare<S: Storage>(
     let Some(release) = Release::new(&meta) else {
         return Ok("等待确认年份或集号");
     };
-    let access = Access::new()?;
+    let access = Access::new(S::pacing())?;
     let query = release.query();
     let raw = access.early(query.clone(), 128 * 1024).await?;
     let reply = serde_json::from_slice(&raw).map_err(|_| BAD)?;

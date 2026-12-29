@@ -180,7 +180,7 @@ pub(crate) fn valid_hash(hash: &str) -> bool {
 }
 
 impl Search {
-    pub async fn new(t: &impl Job, allow_foreign: bool) -> Work<Option<Self>> {
+    pub async fn new<T: Job>(t: &T, allow_foreign: bool) -> Work<Option<Self>> {
         if languages(t.language(), allow_foreign).is_empty() {
             return Ok(None);
         }
@@ -188,6 +188,7 @@ impl Search {
             return Ok(None);
         };
         let mut search = Self::from_hash(hash, t.language(), allow_foreign)?;
+        search.http = search.http.with_pacing(T::Storage::pacing());
         search.version = t.version().to_owned();
         Ok(Some(search))
     }

@@ -1,7 +1,8 @@
 use super::Limit;
-use crate::providers::UNAVAILABLE;
+use crate::providers::{Pacing, Sources, UNAVAILABLE};
 use http::Response;
 use reqwest::header;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 fn reply(status: u16, retry: &str) -> reqwest::Response {
@@ -44,4 +45,18 @@ async fn a_refusal_stops_only_its_own_site_and_never_shortens_a_previous_cooldow
     }
     assert_eq!(independent.check(&reply(503, "1")), Err(UNAVAILABLE));
     assert!(independent.next.lock().unwrap().unwrap() >= start + Duration::from_secs(60));
+}
+
+#[tokio::test]
+async fn only_jobs_with_the_same_host_share_a_provider_cooldown() {
+    let owner = Arc::new(Pacing::default());
+    let first = Sources::new().unwrap().with_pacing(owner.clone());
+    let second = Sources::new().unwrap().with_pacing(owner);
+    assert_eq!(
+        first.pacing.shooter.check(&reply(429, "60")),
+        Err(UNAVAILABLE)
+    );
+    assert_eq!(second.pacing.before_remote_lookup().await, Err(UNAVAILABLE));
+    let unrelated = Sources::new().unwrap();
+    assert_eq!(unrelated.pacing.before_remote_lookup().await, Ok(()));
 }

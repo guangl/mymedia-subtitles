@@ -1,8 +1,9 @@
 //! Host-owned access checks are reevaluated before every outbound request.
 //! No local file path, library key, lease or storage handle enters a provider request.
+use crate::providers::Pacing;
 use crate::{Cue, Work};
 use serde_json::Value;
-use std::fs::Metadata;
+use std::{fs::Metadata, sync::Arc};
 
 pub mod archive;
 pub mod shooter;
@@ -25,6 +26,9 @@ pub trait Job: Sync {
 }
 
 pub trait Storage: Sync {
+    fn pacing() -> Arc<Pacing> {
+        Arc::default()
+    }
     fn setting(key: &str) -> Option<String>;
     fn version(meta: &Metadata) -> String;
     fn private_number(stem: &str) -> Option<String>;

@@ -457,7 +457,7 @@ async fn rechecks_consent_before_cached_or_remote_access() {
     let url = Release::new(&metadata()).unwrap().query();
     MOCKS
         .scope(fixtures(vec![site([response(200, "ok")])]), async {
-            let mut access = Access::new().unwrap();
+            let mut access = Access::new(Default::default()).unwrap();
             t.private = true;
             assert_eq!(access.get(&t, url.clone(), 10).await, Err(UNAVAILABLE));
             t.private = false;

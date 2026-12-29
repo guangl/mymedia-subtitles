@@ -1,6 +1,7 @@
 """Call the debug service against a loopback subtitle source and translator."""
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -99,21 +100,21 @@ def check(binary, translator=None):
                 except HTTPError as exc:
                     assert exc.code == expected, (exc.code,exc.read())
             name = "Episode.zh.srt"
-            call(name,"wrong",401)
+            call("","wrong",401)
             call("../outside.srt",expected=400)
-            reply = call(name)
-            assert reply["written"] == name and reply["translated"], reply
-            text = (Path(tmp)/name).read_text()
+            call(name,expected=400)
+            reply = call("")
+            assert not reply.get("written") and reply["translated"], reply
+            text = reply["candidates"][0]["srt"]
             assert "我们终于能看到月亮了。" in text and "00:00:01,000 --> 00:00:03,000" in text
-            call(name,expected=409)
-            call("incomplete.srt",expected=503 if translator else 500)
-            assert list(Path(tmp).iterdir()) == [Path(tmp)/name] and fixture.calls == (5 if translator else 2)
+            call("",expected=503 if translator else 500)
+            assert list(Path(tmp).iterdir()) == [] and fixture.calls == (5 if translator else 2)
         finally:
-            proc.terminate()
+            proc.send_signal(signal.SIGINT)
             proc.wait(timeout=8)
             fixture.shutdown()
 
 
 if __name__ == "__main__":
     check(*sys.argv[1:])
-    print("Lookup, translation, guarded publication and failed output cleanup passed")
+    print("Lookup, translation, authorization and stateless output passed")
