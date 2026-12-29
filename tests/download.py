@@ -90,7 +90,7 @@ def check(binary, translator=None):
             endpoint = proc.stderr.readline().strip() + "/mymedia.subtitles.v1.SubtitlesService/Lookup"
             def call(name, token="output-token", expected=200):
                 payload = {"shooterHash":";".join(["1"*32]*4),"language":"zh-CN","duration":10,
-                           "translate":True,"destination":name,"retries":2}
+                           "translate":name is not None,"allowForeign":name is None,"destination":name or "","retries":2}
                 req = Request(endpoint,json.dumps(payload).encode(),{"Authorization":"Bearer "+token,
                     "Content-Type":"application/json","Connect-Protocol-Version":"1"})
                 try:
@@ -100,6 +100,7 @@ def check(binary, translator=None):
                 except HTTPError as exc:
                     assert exc.code == expected, (exc.code,exc.read())
             name = "Episode.zh.srt"
+            assert not call(None).get("translated")
             call("","wrong",401)
             call("../outside.srt",expected=400)
             call(name,expected=400)

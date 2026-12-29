@@ -190,18 +190,46 @@ fn revalidates_subtitle_ownership_and_public_identity() {
         review: true,
         covered: true,
     };
-    assert_eq!(claim.stop(false, || true).unwrap().0, "done");
-    assert_eq!(claim.stop(true, || false).unwrap().0, "paused");
-    assert!(claim.stop(true, || true).is_none());
+    assert_eq!(
+        claim
+            .stop(false, eligibility::tests::enabled(true))
+            .unwrap()
+            .0,
+        "done"
+    );
+    assert_eq!(
+        claim
+            .stop(true, eligibility::tests::enabled(false))
+            .unwrap()
+            .0,
+        "paused"
+    );
+    assert!(
+        claim
+            .stop(true, eligibility::tests::enabled(true))
+            .is_none()
+    );
     assert!(claim.skip_review(false));
     assert_eq!(claim.follow_up("done", false, "检查"), Some("检查"));
     assert!(claim.follow_up("done", true, "检查").is_none());
     assert!(claim.follow_up("failed", false, "检查").is_some());
     assert!(claim.follow_up("queued", false, "检查").is_none());
     claim.automatic = false;
-    assert_eq!(claim.stop(false, || false).unwrap().0, "cancelled");
+    assert_eq!(
+        claim
+            .stop(false, eligibility::tests::enabled(false))
+            .unwrap()
+            .0,
+        "cancelled"
+    );
     claim.review = false;
-    assert_eq!(claim.stop(false, || false).unwrap().0, "failed");
+    assert_eq!(
+        claim
+            .stop(false, eligibility::tests::enabled(false))
+            .unwrap()
+            .0,
+        "failed"
+    );
     assert!(!eligibility::valid_duration(0.));
     assert!(eligibility::valid_duration(21600.));
     assert!(!eligibility::valid_duration(21601.));

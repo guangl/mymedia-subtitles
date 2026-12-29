@@ -74,3 +74,7 @@ impl Sources {
             .map(Some)
     }
 }
+
+#[cfg(all(test, debug_assertions))]
+#[path = "../../../tests/core/providers/shooter.rs"]
+mod tests;

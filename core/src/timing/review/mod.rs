@@ -300,21 +300,21 @@ impl Inspector {
 // must never be retried by switching to an independently transcribed track.
 pub struct Translation {
     missing: Option<&'static str>,
-    skipped_foreign: bool,
+    skipped_reason: Option<&'static str>,
 }
 
 impl Translation {
     pub fn new(missing: Option<&'static str>) -> Self {
         Self {
             missing,
-            skipped_foreign: false,
+            skipped_reason: None,
         }
     }
     pub fn accepts(&mut self, matched: bool) -> bool {
         if matched || self.missing.is_none() {
             return true;
         }
-        self.skipped_foreign = true;
+        self.skipped_reason = self.missing;
         false
     }
 
@@ -332,9 +332,7 @@ impl Translation {
         if whisper {
             return Ok(());
         }
-        if self.skipped_foreign
-            && let Some(reason) = self.missing
-        {
+        if let Some(reason) = self.skipped_reason {
             return Err(reason);
         }
         Err(if rejected {

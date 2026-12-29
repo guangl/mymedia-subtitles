@@ -301,3 +301,7 @@ pub fn busy_retry<T: Flag>(unconfigured: T, remaining: T, fill: T) -> T {
 pub fn controllable<T: Flag>(running: T, publishing: T) -> T {
     !(running & publishing)
 }
+
+#[cfg(test)]
+#[path = "../../tests/core/eligibility.rs"]
+pub(crate) mod tests;

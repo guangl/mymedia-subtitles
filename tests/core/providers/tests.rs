@@ -656,3 +656,27 @@ async fn public_search_skips_unconfigured_accounts_and_small_files() {
             .is_none()
     );
 }
+
+#[tokio::test]
+async fn shooter_checks_liveness_before_both_network_steps() {
+    let source = Sources::new().unwrap();
+    assert!(
+        source
+            .shooter_lookup("", "zh", access(false))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let ticket = crate::shooter::Ticket {
+        url: API.parse().unwrap(),
+        delay: 0,
+        styled: false,
+    };
+    assert!(
+        source
+            .shooter_download(&ticket, access(false))
+            .await
+            .unwrap()
+            .is_none()
+    );
+}

@@ -5,6 +5,9 @@ use super::{
 };
 use crate::{Cue, align, parse, render, render_text};
 
+#[cfg(feature = "sources")]
+pub(super) mod inspection;
+
 fn cue(start: i64, end: i64) -> Cue {
     Cue {
         start,
@@ -15,7 +18,7 @@ fn cue(start: i64, end: i64) -> Cue {
 
 const CHINESE_DURATION: f64 = 232.;
 
-fn chinese_dialogue() -> (Vec<Cue>, Vec<Clip>) {
+pub(super) fn chinese_dialogue() -> (Vec<Cue>, Vec<Clip>) {
     let sentences = [
         "明天上午准备去公园旁边散步",
         "今天的天气确实比昨天好多了",

@@ -151,3 +151,16 @@ fn checks_whisper_heads_and_multilingual_support_without_a_model_file() {
         Some("large.v3.turbo")
     );
 }
+#[test]
+fn limits_recognition_output_and_suppresses_non_chinese_words() {
+    assert!(whisper::words(&vec![0; 524289]).is_none());
+    let report = |text: &str| {
+        serde_json::to_vec(&json!({"result":{"language":"zh"},"transcription":[{"tokens":[{"id":1,"t_dtw":1,"p":0.8,"text":text}]}]})).unwrap()
+    };
+    for text in ["a ".repeat(513), "�".repeat(513)] {
+        assert!(whisper::chinese_words(&report(&text)).is_none());
+    }
+    let words = whisper::chinese_words(&report("word")).unwrap();
+    assert!(words[0].text.is_empty());
+    assert_eq!(words[0].confidence, 0.);
+}

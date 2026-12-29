@@ -75,3 +75,7 @@ impl Segment {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/core/transcription.rs"]
+mod tests;

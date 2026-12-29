@@ -203,3 +203,7 @@ pub fn failure_notice(
     };
     Some(("字幕处理失败", format!("{name}\n{stage} · {reason}")))
 }
+
+#[cfg(test)]
+#[path = "../../tests/core/intake.rs"]
+mod tests;

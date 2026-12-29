@@ -68,6 +68,8 @@ curl -fsS http://127.0.0.1:8791/mymedia.subtitles.v1.SubtitlesService/Render -H 
 
 准备稳定版 Rust、Python 3、FFmpeg、cargo-llvm-cov 0.8.7 和带 llvm-tools-preview 的 nightly-2026-12-20。执行 `bash ci/verify.sh` 完成静态检查、覆盖率验证及本地 TCP 冒烟测试。
 
+[任务状态](tests/core/eligibility.rs)、[外挂导入](tests/core/intake.rs)、[语言识别](tests/core/language.rs)、[转写分段](tests/core/transcription.rs)和[原声时间轴核验](tests/core/timing/inspection.rs)使用合成数据。翻译测试使用回环服务。
+
 `bash ci/coverage.sh` 对 build.rs、src 和 core/src 的行、函数、分支按原始计数要求 100%，检查 [命令行场景](tests/scenarios.txt) 和 [Rust 测试清单](tests/rust-cases.txt)。RPC 用内存连接验证真实请求解析、错误恢复和关闭。TCP 冒烟测试另需允许绑定本地端口。
 
 ## 源码导览

@@ -215,3 +215,7 @@ pub fn readiness(v: &mut serde_json::Value) {
         || v["detail"].as_str().unwrap_or_default().contains("翻译"))
     .into();
 }
+
+#[cfg(test)]
+#[path = "../../tests/core/language.rs"]
+mod tests;

@@ -111,3 +111,7 @@ impl Chinese {
         Some(())
     }
 }
+
+#[cfg(test)]
+#[path = "../../../../tests/core/timing/review/chinese.rs"]
+mod tests;
