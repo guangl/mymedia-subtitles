@@ -1,5 +1,9 @@
 use super::{Candidate, Host, Scope, find, private::private_release};
-use crate::{Cue, Work, discovery::Job, language, providers};
+use crate::{
+    Cue, Work,
+    discovery::{Job, Storage},
+    language, providers,
+};
 use std::path::Path;
 
 pub trait Resolver: Host {
@@ -84,7 +88,7 @@ pub async fn resolve<J: Job, H: Resolver>(
     local: Option<H::Track>,
     host: &mut H,
 ) -> Work<Option<(H::Track, String)>> {
-    let sources = providers::named_sources(!t.private_media());
+    let sources = providers::job_sources(!t.private_media(), J::Storage::pacing()).await;
     resolve_from(t, auto, scope, local, host, sources).await
 }
 

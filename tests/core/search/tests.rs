@@ -1,5 +1,6 @@
 use super::{
-    Candidate, Fingerprints, Host, Provider, Scope, dialogue, distributed, enabled, find, providers,
+    Candidate, Fingerprints, Host, Provider, Scope, dialogue, distributed, enabled, find,
+    providers, search_plan,
 };
 use crate::{
     Cue, Work,
@@ -139,6 +140,8 @@ async fn handles_empty_sites_small_media_and_foreign_fallback() {
     assert!(host.lookups[0].0.shooter_hash.is_empty());
     assert!(host.lookups[0].1);
     let (_video, task) = job(8192);
+    assert!(search_plan(&task, true, false, true).is_empty());
+    assert!(!search_plan(&task, true, true, true).is_empty());
     assert!(
         find(&task, true, Scope::HaveFallback, &mut host)
             .await

@@ -58,6 +58,12 @@ where
                 .with_max_request_body_size(4096)
                 .with_max_message_size(16 * 1024 * 1024),
         )
+        .with_route_limits(
+            "/mymedia.subtitles.v1.SubtitlesService/Material",
+            Limits::default()
+                .with_max_request_body_size(16384)
+                .with_max_message_size(8 << 20),
+        )
         .into_axum_service();
     let app = Router::new().route_service("/mymedia.subtitles.v1.SubtitlesService/{method}", rpc);
     axum::serve(listener, app.into_make_service())

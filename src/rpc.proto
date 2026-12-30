@@ -2,6 +2,7 @@ syntax = "proto3";
 package mymedia.subtitles.v1;
 
 service SubtitlesService {
+  rpc Material(MaterialRequest) returns (MaterialResponse);
   rpc Lookup(LookupRequest) returns (LookupResponse);
   rpc Render(RenderRequest) returns (RenderResponse);
 }
@@ -48,3 +49,6 @@ message LookupResponse {
   string written = 2;
   bool translated = 3;
 }
+
+message MaterialRequest { string query_json = 1; }
+message MaterialResponse { bytes data = 1; }

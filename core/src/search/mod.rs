@@ -211,14 +211,26 @@ pub fn distributed(cues: &[Cue], duration: f64) -> bool {
     thirds.into_iter().all(|count| count >= needed)
 }
 
+fn search_plan(t: &impl Job, auto: bool, remote: bool, peer_only: bool) -> Vec<Provider> {
+    if peer_only && !remote {
+        return Vec::new();
+    }
+    let key = std::env::var("MYMEDIA_OPENSUBTITLES_API_KEY").is_ok_and(|v| !v.trim().is_empty());
+    providers(t, auto, key || remote)
+}
+
 pub async fn find<J: Job, H: Host>(
     t: &J,
     auto: bool,
     mut scope: Scope,
     host: &mut H,
 ) -> Work<Option<(H::Track, String)>> {
-    let key = std::env::var("MYMEDIA_OPENSUBTITLES_API_KEY").is_ok_and(|v| !v.trim().is_empty());
-    let mut plan = providers(t, auto, key || host.remote());
+    let mut plan = search_plan(
+        t,
+        auto,
+        host.remote(),
+        cfg!(all(feature = "peer-only", not(test))),
+    );
     let shooter = plan.contains(&Provider::Shooter);
     if host.remote() && !plan.is_empty() {
         plan.retain(|p| *p == Provider::Archive);

@@ -1,10 +1,12 @@
 //! Source access for hosts that can supply fingerprints or authorized public IDs.
 //! No file paths, database handles or network endpoints are accepted by the RPC.
 use crate::Work;
+use base64::{Engine, engine::general_purpose::STANDARD};
 use rate::{Limit, SPACING};
 use reqwest::{Client, RequestBuilder, Response, redirect::Policy};
 use std::{env, sync::Arc, time::Duration};
 
+pub(crate) use local::job_sources;
 pub use local::{
     BUSY, REJECTED, Source, TRANSCRIPTION_FAILED, local, named_sources, sources, target_language,
 };
@@ -19,6 +21,7 @@ mod local;
 #[path = "../../../tests/core/providers/local.rs"]
 mod local_tests;
 mod lookup;
+pub mod material;
 mod mirror;
 pub mod open;
 mod rate;
@@ -34,18 +37,25 @@ const AGENT: &str = concat!("MyMedia v", env!("CARGO_PKG_VERSION"));
 
 /// The host shares pacing across jobs. Independent lookups get a fresh scope.
 pub struct Pacing {
+    peer: fn() -> Option<(String, String)>,
     shooter: Limit,
     archive: Limit,
 }
 impl Default for Pacing {
     fn default() -> Self {
         Self {
+            peer: || None,
             shooter: Limit::new(SPACING),
             archive: Limit::new(SPACING),
         }
     }
 }
 impl Pacing {
+    pub fn with_peer(mut self, peer: fn() -> Option<(String, String)>) -> Self {
+        self.peer = peer;
+        self
+    }
+
     pub async fn before_remote_lookup(&self) -> Work<()> {
         self.shooter.permit().await
     }
@@ -79,7 +89,52 @@ impl Sources {
         if let Some(mock) = &self.fixture {
             return mock.respond(request);
         }
-        request.send().await.map_err(|_| UNAVAILABLE)
+        #[cfg(any(not(feature = "peer-only"), test))]
+        if (self.pacing.peer)().is_none() {
+            return request.send().await.map_err(|_| UNAVAILABLE);
+        }
+        self.send_peer(request).await
+    }
+
+    async fn send_peer(&self, request: RequestBuilder) -> Work<Response> {
+        let r = request.build().map_err(|_| UNAVAILABLE)?;
+        let query = material::Query::from_url(r.url()).ok_or(UNAVAILABLE)?;
+        self.material(
+            query,
+            r.timeout().copied().unwrap_or(Duration::from_secs(12)),
+        )
+        .await
+    }
+
+    pub(super) async fn material(
+        &self,
+        query: material::Query,
+        timeout: Duration,
+    ) -> Work<Response> {
+        let (base, token) = (self.pacing.peer)().ok_or(UNAVAILABLE)?;
+        let method = "mymedia.subtitles.v1.SubtitlesService/Material";
+        let input = serde_json::to_string(&query).or(Err(UNAVAILABLE))?;
+        let response = self
+            .http
+            .post(format!("{}/{method}", base.trim_end_matches('/')))
+            .bearer_auth(token)
+            .header("connect-protocol-version", "1")
+            .timeout(timeout)
+            .json(&serde_json::json!({"queryJson":input}))
+            .send()
+            .await
+            .map_err(|_| UNAVAILABLE)?;
+        if !response.status().is_success() {
+            return Ok(response);
+        }
+        #[derive(serde::Deserialize)]
+        struct Material {
+            data: String,
+        }
+        let bytes = bounded(response, MAX * 2, UNAVAILABLE).await?;
+        let reply: Material = serde_json::from_slice(&bytes).map_err(|_| UNAVAILABLE)?;
+        let data = STANDARD.decode(reply.data).map_err(|_| UNAVAILABLE)?;
+        Ok(http::Response::new(data).into())
     }
 }
 
@@ -109,6 +164,11 @@ async fn body(response: Response) -> Work<Vec<u8>> {
 
 fn setting(key: &str) -> Option<String> {
     env::var(key).ok().filter(|s| !s.trim().is_empty())
+}
+
+pub fn mirrors_enabled() -> bool {
+    setting("MYMEDIA_SUBTITLE_MIRROR_ENABLED").as_deref() == Some("1")
+        || setting("MYMEDIA_SUBTITLE_FALLBACK_ENABLED").as_deref() == Some("1")
 }
 
 pub fn client() -> Work<Client> {

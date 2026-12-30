@@ -5,9 +5,12 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-sources = ["dep:blake3", "dep:libc", "dep:chrono", "dep:ferrous-opencc", "dep:serde", "dep:reqwest", "dep:tokio", "dep:regex", "dep:serde_json", "dep:whatlang", "dep:isolang", "dep:url", "dep:md-5", "dep:encoding_rs", "dep:percent-encoding", "dep:scraper"]
+peer-only = ["sources"]
+sources = ["dep:base64","dep:http","dep:blake3", "dep:libc", "dep:chrono", "dep:ferrous-opencc", "dep:serde", "dep:reqwest", "dep:tokio", "dep:regex", "dep:serde_json", "dep:whatlang", "dep:isolang", "dep:url", "dep:md-5", "dep:encoding_rs", "dep:percent-encoding", "dep:scraper"]
 
 [dependencies]
+base64 = {version="0.22",optional=true}
+http = {version="1",optional=true}
 blake3 = {version="1.8.9",optional=true}
 regex = { version = "1.13.2", optional = true }
 serde_json = { version = "1.0.157", optional = true }

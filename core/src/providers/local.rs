@@ -1,8 +1,9 @@
-use super::{MAX, Mirror, UNAVAILABLE, mirrors, setting};
+use super::{MAX, Mirror, Pacing, Sources, UNAVAILABLE, body, material::Query, mirrors, setting};
 use crate::{Cue, Work, language, parse};
+use std::sync::Arc;
 use std::{
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{fs, io::AsyncReadExt};
 
@@ -40,6 +41,45 @@ pub async fn local(path: &Path) -> Work<Vec<u8>> {
 pub enum Source {
     Inbox(Option<PathBuf>),
     Mirror(Mirror),
+    Peer {
+        client: Arc<Sources>,
+        index: usize,
+        remaining: Duration,
+    },
+}
+
+pub(crate) async fn job_sources(remote: bool, pacing: Arc<Pacing>) -> Vec<Source> {
+    if cfg!(all(feature = "peer-only", not(test))) || (pacing.peer)().is_some() {
+        return peer_sources(remote, pacing).await;
+    }
+    named_sources(remote)
+}
+
+async fn peer_sources(remote: bool, pacing: Arc<Pacing>) -> Vec<Source> {
+    let mut out = named_sources(false);
+    if remote && super::mirrors_enabled() {
+        out.extend(remote_mirrors(pacing).await.unwrap_or_default());
+    }
+    out
+}
+
+// The host owns the budget and label order. The service only exposes slot numbers.
+async fn remote_mirrors(pacing: Arc<Pacing>) -> Work<Vec<Source>> {
+    let client = Arc::new(Sources::new()?.with_pacing(pacing));
+    let response = client
+        .material(Query::Mirrors, Duration::from_secs(3))
+        .await?;
+    let bytes = body(response).await?;
+    let [count @ 1..=3] = bytes.as_slice() else {
+        return Err(UNAVAILABLE);
+    };
+    Ok((0..usize::from(*count))
+        .map(|index| Source::Peer {
+            client: client.clone(),
+            index,
+            remaining: Duration::from_secs(20) / u32::from(*count),
+        })
+        .collect())
 }
 
 pub fn named_sources(remote: bool) -> Vec<Source> {
@@ -80,13 +120,14 @@ pub fn sources(
 impl Source {
     pub fn available(&self) -> bool {
         match self {
+            Self::Peer { remaining, .. } => !remaining.is_zero(),
             Self::Inbox(dir) => dir.is_some(),
             Self::Mirror(mirror) => mirror.available(),
         }
     }
 
     pub fn remote(&self) -> bool {
-        matches!(self, Self::Mirror(_))
+        matches!(self, Self::Mirror(_) | Self::Peer { .. })
     }
 
     pub async fn read(&mut self, video: &Path, label: &str) -> Work<Option<Vec<Cue>>> {
@@ -99,6 +140,27 @@ impl Source {
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
                     _ => {
                         *dir = None;
+                        Err(UNAVAILABLE)
+                    }
+                }
+            }
+            Self::Peer {
+                client,
+                index,
+                remaining,
+            } => {
+                let start = Instant::now();
+                let response = client
+                    .material(Query::Mirror(*index, name(video, label)?), *remaining)
+                    .await;
+                *remaining = remaining.saturating_sub(start.elapsed());
+                match response {
+                    Ok(r) if r.status().as_u16() == 404 => Ok(None),
+                    Ok(r) if !matches!(r.status().as_u16(), 401 | 403 | 429) => {
+                        parse(&body(r).await?).map(Some)
+                    }
+                    _ => {
+                        *remaining = Duration::ZERO;
                         Err(UNAVAILABLE)
                     }
                 }

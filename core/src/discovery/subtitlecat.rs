@@ -73,7 +73,7 @@ impl Search {
             return Ok(None);
         };
         let mut search = Self {
-            client: Sources::new()?,
+            client: Sources::new()?.with_pacing(T::Storage::pacing()),
             budget: Duration::from_secs(35),
             pages: VecDeque::new(),
             language: label,
@@ -145,7 +145,7 @@ pub(super) async fn prepare<S: Storage>(w: &Prefetch<'_>) -> Work<&'static str> 
         return Ok("未启用按番号查询或番号不受支持");
     }
     let (url, label) = subtitlecat_query(code, locale).ok_or(INVALID)?;
-    let client = Sources::new()?;
+    let client = Sources::new()?.with_pacing(S::pacing());
     let timeout = Duration::from_secs(12);
     let urls = pages::<S>(&client.subtitlecat(url, timeout).await?, code)?;
     if urls.is_empty() {

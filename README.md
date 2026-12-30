@@ -5,7 +5,7 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-2767bc)](LICENSE)
 [![正式版](https://img.shields.io/github/v/release/guangl/mymedia-subtitles)](https://github.com/guangl/mymedia-subtitles/releases/latest)
 
-按影片指纹查找公开字幕，校验 UTF-8 SRT 字幕并平移时间轴，也能用一段 PCM 音频估算固定延迟。可独立使用命令行、标准输入或 ConnectRPC。[片屿](https://github.com/guangl/my-media)默认使用[核心库](core)。需要独立部署时，将片屿的 `MYMEDIA_SUBTITLES_URL` 设置为字幕服务根地址，私密库仍在本地渲染。
+按影片指纹查找公开字幕，校验 UTF-8 SRT 字幕并平移时间轴，也能用一段 PCM 音频估算固定延迟。可独立使用命令行、标准输入或 ConnectRPC。[片屿](https://github.com/guangl/my-media)使用[核心库](core)完成本地计算。所有来源请求通过字幕服务执行。`Material` 查询档案、镜像与私密字幕时，双方须配置相同的 `MYMEDIA_SUBTITLES_TOKEN`（至少 16 个字符）。将片屿的 `MYMEDIA_SUBTITLES_URL` 设置为字幕服务根地址，私密库仍在本地渲染。
 
 [快速开始](#快速开始) · [ConnectRPC 与标准输入](#connectrpc-与标准输入) · [Protobuf 定义](src/rpc.proto) · [验证](#验证)
 
@@ -39,7 +39,7 @@ mymedia-subtitles align sample.srt sample.pcm
 
 [字幕规则](core/src/captions)负责字幕分类、语言转换、外挂与内封字幕排序、画面复核采样和译文校验。宿主负责授权、读取本地文件、运行抽帧和文字识别工具以及保存结果。
 
-[来源适配](core/src/providers)由 `subtitle-core` 的 `sources` 功能提供。它负责 OpenSubtitles、射手、Archive、字幕镜像和可选 SubtitleCat 的检索请求、下载限制与响应校验。片屿可在进程内调用这些适配器。启用独立服务后，公开库的指纹查找交给 Lookup，仍需访问本地收件箱、缓存或用户授权的查找使用内嵌库。私密库仅在显式开启 SubtitleCat 并满足原有授权条件时按番号查询。远程 Render 接口不接收检索密钥或文件路径，也不能指定下载地址。
+[来源适配](core/src/providers)由 `subtitle-core` 的 `sources` 功能提供。它负责 OpenSubtitles、射手、Archive、字幕镜像和可选 SubtitleCat 的检索请求、下载限制与响应校验。字幕服务通过 `Lookup` 处理公开库指纹查找，通过 `Material` 查询 Archive、字幕镜像和私密来源。片屿主服务处理本地收件箱、缓存与用户授权。私密库仅在显式开启 SubtitleCat 并满足原有授权条件时按番号查询。远程 Render 接口不接收检索密钥或文件路径，也不能指定下载地址。
 
 数据库读写和采集状态轮询都由片屿主服务负责。公开库的指纹查找未能选出目标字幕时，主服务才会为 Archive 检索提供已经核实的片名、年份和集号。每次读取都会重新核对任务租约、文件版本和媒体库权限，检索和下载期间不占用数据库连接。
 

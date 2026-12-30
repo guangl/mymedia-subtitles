@@ -1,5 +1,6 @@
 use crate::mymedia::subtitles::v1::{
-    LookupRequest, LookupResponse, RenderRequest, RenderResponse, SubtitlesService, Track,
+    LookupRequest, LookupResponse, MaterialRequest, MaterialResponse, RenderRequest,
+    RenderResponse, SubtitlesService, Track,
 };
 use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, ServiceResult};
 use std::env;
@@ -9,6 +10,38 @@ use subtitle_core::{Cue, parse, render_text};
 pub(super) struct Service;
 #[allow(refining_impl_trait)]
 impl SubtitlesService for Service {
+    async fn material(
+        &self,
+        ctx: RequestContext,
+        r: ServiceRequest<'_, MaterialRequest>,
+    ) -> ServiceResult<MaterialResponse> {
+        let token = env::var("MYMEDIA_SUBTITLES_TOKEN").unwrap_or_default();
+        if token.len() < 16
+            || ctx.header("authorization").map(|v| v.as_bytes())
+                != Some(format!("Bearer {token}").as_bytes())
+        {
+            return Err(ConnectError::unauthenticated("字幕服务令牌无效"));
+        }
+        let query: providers::material::Query =
+            serde_json::from_str(&r.to_owned_message().query_json)
+                .map_err(|_| ConnectError::invalid_argument("无效字幕查询"))?;
+        let data = query
+            .load()
+            .await
+            .map_err(|e| {
+                if e == providers::material::BLOCKED {
+                    ConnectError::resource_exhausted(e)
+                } else {
+                    lookup_error(e)
+                }
+            })?
+            .ok_or_else(|| ConnectError::not_found("未找到字幕"))?;
+        Response::ok(MaterialResponse {
+            data,
+            ..Default::default()
+        })
+    }
+
     async fn lookup(
         &self,
         _: RequestContext,
