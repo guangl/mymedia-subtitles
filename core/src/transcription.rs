@@ -44,11 +44,29 @@ impl Segment {
     }
 
     pub fn parse(self, data: &[u8]) -> Work<Vec<Cue>> {
+        self.decode(data, false)
+    }
+
+    /// Whisper can extend the last cue into its padded tail. Only local
+    /// recognition may trim this cue to the supplied audio duration.
+    pub fn parse_whisper(self, data: &[u8]) -> Work<Vec<Cue>> {
+        self.decode(data, true)
+    }
+
+    fn decode(self, data: &[u8], whisper: bool) -> Work<Vec<Cue>> {
         // Silence is valid inside a recording, but never publish an empty track.
         if data.iter().all(u8::is_ascii_whitespace) {
             return Ok(Vec::new());
         }
-        let cues = crate::parse(data)?;
+        let mut cues = crate::parse(data)?;
+        if whisper {
+            let end = self.length();
+            let last = cues.last_mut().ok_or("转写片段时间超出范围")?;
+            if last.start >= end || last.end > end + CONTEXT {
+                return Err("转写片段时间超出范围");
+            }
+            last.end = last.end.min(end);
+        }
         if !crate::timing::within(&cues, self.length() as f64 / 1000., 0) {
             return Err("转写片段时间超出范围");
         }

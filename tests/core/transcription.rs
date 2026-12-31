@@ -57,3 +57,35 @@ fn overlapping_different_text_is_not_merged() {
     }
     assert_eq!(out.len(), 2);
 }
+
+#[test]
+fn clips_only_the_last_whisper_cue_crossing_the_chunk_boundary() {
+    let first = Segment::new(0, 1_421_003);
+    let tail = b"36\n00:04:58,860 --> 00:05:07,220\ntext\n";
+    assert_eq!(first.parse(tail).err(), Some("转写片段时间超出范围"));
+    let corrected = first.parse_whisper(tail).unwrap();
+    assert_eq!((corrected[0].start, corrected[0].end), (298_860, 305_000));
+    let segment = Segment::new(900_000, 1_421_003);
+    let data = b"1\n00:05:07,000 --> 00:05:12,000\ntext\n";
+    assert!(segment.parse(data).is_err());
+    let cues = segment.parse_whisper(data).unwrap();
+    assert_eq!((cues[0].start, cues[0].end), (307_000, 310_000));
+    assert!(segment.parse_whisper(b"  ").unwrap().is_empty());
+    for end in ["10,100", "15,000"] {
+        let srt = format!("1\n00:05:09,900 --> 00:05:{end}\nend");
+        assert_eq!(
+            segment.parse_whisper(srt.as_bytes()).unwrap()[0].end,
+            310_000
+        );
+    }
+    for invalid in [
+        "1\n00:05:10,001 --> 00:05:10,200\npadding",
+        "1\n00:05:09,900 --> 00:05:15,001\noverflow",
+        "bad",
+        "1\n00:05:10,000 --> 00:05:11,000\nlate",
+        "1\n00:05:09,000 --> 00:05:16,000\nlate",
+        "1\n00:05:07,000 --> 00:05:11,000\nfirst\n\n2\n00:05:08,000 --> 00:05:12,000\nlast",
+    ] {
+        assert!(segment.parse_whisper(invalid.as_bytes()).is_err());
+    }
+}
